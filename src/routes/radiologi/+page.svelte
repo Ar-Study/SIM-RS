@@ -12,6 +12,7 @@
   let orders = $state([]);
   let completedOrders = $state([]);
   let selectedOrder = $state(null);
+  let detailOrder = $state(null);
   let resultData = $state({
     result: '',
     impression: ''
@@ -486,6 +487,7 @@
                     <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">Dokter</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">Tgl Selesai</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                    <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -505,12 +507,25 @@
                         </div>
                       </td>
                       <td class="table-cell hidden lg:table-cell">
-                        <span class="badge badge-purple">{order.examination_type || '-'}</span>
+                        <span class="badge badge-purple">{order.examination_type || order.exam_type || '-'}</span>
                       </td>
                       <td class="table-cell text-gray-600 hidden lg:table-cell">{order.doctor_name}</td>
                       <td class="table-cell text-gray-500 hidden lg:table-cell text-xs">{formatDateTime(order.completed_at)}</td>
                       <td class="table-cell">
                         <span class="badge badge-success">Selesai</span>
+                      </td>
+                      <td class="table-cell text-right">
+                        <button
+                          class="btn-icon-sm btn-icon-primary"
+                          onclick={() => detailOrder = order}
+                          title="Lihat Detail Hasil Radiologi"
+                          aria-label="Lihat Detail Hasil Radiologi"
+                        >
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                          </svg>
+                        </button>
                       </td>
                     </tr>
                   {/each}
@@ -523,3 +538,77 @@
     </div>
   </div>
 </div>
+
+{#if detailOrder}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-purple-50/60">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">Detail Hasil Radiologi</h3>
+          <p class="text-xs text-gray-500 font-mono">{detailOrder.order_id || `RAD-${detailOrder.id}`} • {detailOrder.visit_id || '-'}</p>
+        </div>
+        <button
+          class="btn-icon-sm btn-icon-secondary"
+          onclick={() => detailOrder = null}
+          title="Tutup"
+          aria-label="Tutup"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50 p-4 rounded-xl border border-gray-200/80 text-sm">
+          <div>
+            <p class="text-xs text-gray-500">Pasien</p>
+            <p class="font-semibold text-gray-900">{detailOrder.patient_name}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-500">Dokter Pengirim</p>
+            <p class="font-semibold text-gray-900">{detailOrder.doctor_name}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-500">Tgl Order</p>
+            <p class="font-medium text-gray-700 text-xs mt-0.5">{formatDateTime(detailOrder.created_at)}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-500">Tgl Selesai</p>
+            <p class="font-medium text-emerald-700 text-xs mt-0.5">{formatDateTime(detailOrder.completed_at)}</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+          <div class="p-3 rounded-xl border border-gray-200 bg-white">
+            <p class="text-xs text-gray-500">Jenis Pemeriksaan</p>
+            <p class="font-semibold text-gray-900 mt-0.5">{detailOrder.examination_type || detailOrder.exam_type || '-'}</p>
+          </div>
+          <div class="p-3 rounded-xl border border-gray-200 bg-white">
+            <p class="text-xs text-gray-500">Bagian Tubuh</p>
+            <p class="font-semibold text-gray-900 mt-0.5">{detailOrder.body_part || '-'}</p>
+          </div>
+          <div class="p-3 rounded-xl border border-gray-200 bg-white">
+            <p class="text-xs text-gray-500">Informasi Klinis</p>
+            <p class="font-medium text-gray-700 mt-0.5">{detailOrder.clinical_info || detailOrder.description || '-'}</p>
+          </div>
+        </div>
+
+        <div class="bg-purple-50/50 border border-purple-200 rounded-xl p-4">
+          <p class="text-xs font-semibold text-purple-700 uppercase mb-1.5">Hasil Pemeriksaan</p>
+          <p class="text-sm text-gray-800 whitespace-pre-line">{detailOrder.results || detailOrder.result || '-'}</p>
+        </div>
+
+        <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-4">
+          <p class="text-xs font-semibold text-emerald-700 uppercase mb-1.5">Impression / Kesimpulan</p>
+          <p class="text-sm text-gray-800 whitespace-pre-line">{detailOrder.impression || '-'}</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-gray-200 bg-gray-50">
+        <button class="btn-secondary btn-sm" onclick={() => window.print()}>Cetak</button>
+        <button class="btn-primary btn-sm" onclick={() => detailOrder = null}>Tutup</button>
+      </div>
+    </div>
+  </div>
+{/if}

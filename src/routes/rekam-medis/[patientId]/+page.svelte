@@ -91,23 +91,30 @@
 
   async function fetchVisits() {
     try {
-      const { data, error } = await supabase
-        .from('patient_visitations')
-        .select(`
-          *,
-          doctors:doctor_id ( full_name )
-        `)
-        .eq('patient_id', patientId)
-        .order('visit_date', { ascending: false });
+      const [{ data, error }, { data: clinicRows }] = await Promise.all([
+        supabase
+          .from('patient_visitations')
+          .select(`
+            *,
+            doctors:doctor_id ( full_name )
+          `)
+          .eq('patient_id', patientId)
+          .order('visit_date', { ascending: false }),
+        supabase
+          .from('clinics')
+          .select('clinic_id, name')
+      ]);
 
       if (error) throw error;
+
+      const clinicMap = Object.fromEntries((clinicRows || []).map(c => [c.clinic_id, c.name]));
 
       visits = (data || []).map(v => ({
         ...v,
         admission_date: v.in_date,
         discharge_date: v.exit_date,
-        clinic_name: v.clinics?.name || '-',
-        doctor_name: v.doctors?.full_name || '-'
+        clinic_name: clinicMap[v.clinic_id] || (v.clinic_id === 'POL-IGD' ? 'IGD' : (v.clinic_id || '-')),
+        doctor_name: (Array.isArray(v.doctors) ? v.doctors[0] : v.doctors)?.full_name || '-'
       }));
     } catch (err) {
       console.error('Fetch visits error:', err);
@@ -121,7 +128,7 @@
 
       const { data, error } = await supabase
         .from('patient_diagnoses')
-        .select('*')
+        .select('id, visit_id, diagnosis_id, diagnosis_type, created_at, diagnoses:diagnosis_id ( code, name )')
         .in('visit_id', visitIds);
 
       if (error) throw error;
@@ -130,7 +137,15 @@
       visits.forEach(v => { visitDateMap[v.visit_id] = v.visit_date; });
 
       allDiagnoses = (data || [])
-        .map(d => ({ ...d, visit_date: visitDateMap[d.visit_id] || null }))
+        .map(d => {
+          const diagMaster = Array.isArray(d.diagnoses) ? d.diagnoses[0] : d.diagnoses;
+          return {
+            ...d,
+            icd_code: diagMaster?.code || d.icd_code || d.diagnosis_id || '-',
+            icd_name: diagMaster?.name || d.icd_name || '-',
+            visit_date: visitDateMap[d.visit_id] || d.created_at || null
+          };
+        })
         .sort((a, b) => new Date(b.visit_date || 0) - new Date(a.visit_date || 0));
     } catch (err) {
       console.error('Fetch diagnoses error:', err);

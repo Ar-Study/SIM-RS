@@ -11,6 +11,8 @@
   let selectedDate = $state('');
   let searchQuery = $state('');
   let queueBoard = $state([]);
+  let lastCalledByClinic = $state({});
+  let callingVisitId = $state(null);
   let now = $state(new Date());
   let timer;
 
@@ -124,6 +126,57 @@
     }
   }
 
+  function playQueueChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 chime
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.16);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + idx * 0.16 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.16);
+        osc.stop(ctx.currentTime + idx * 0.16 + 0.36);
+      });
+    } catch (e) {
+      console.warn('Audio chime unavailable:', e);
+    }
+  }
+
+  function announceQueue(visit) {
+    if (typeof window === 'undefined') return;
+    playQueueChime();
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const ticketSpoken = (visit.ticket_no || '')
+          .replace(/-/g, ' ')
+          .split('')
+          .join(' ');
+        const text = `Nomor antrean ${ticketSpoken || visit.visit_id}, atas nama ${visit.patient_name}, silakan menuju ${visit.clinic_name}.`;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'id-ID';
+        utterance.rate = 0.92;
+        utterance.pitch = 1.0;
+        const voices = window.speechSynthesis.getVoices();
+        const idVoice = voices.find(v => v.lang?.toLowerCase().startsWith('id'));
+        if (idVoice) utterance.voice = idVoice;
+        setTimeout(() => {
+          window.speechSynthesis.speak(utterance);
+        }, 450);
+      } catch (e) {
+        console.warn('Speech synthesis unavailable:', e);
+      }
+    }
+  }
+
   async function buildQueueBoard() {
     const poliMap = {};
     visits.forEach(v => {
@@ -140,35 +193,44 @@
     });
 
     queueBoard = Object.values(poliMap).map(poli => {
-      const waiting = poli.tickets.filter(v => v.status_keluar === '0');
-      const menunggu = waiting.filter(v => v.status_periksa === '0')
-        .sort((a, b) => (a.call_times || 0) - (b.call_times || 0));
-      const diperiksa = waiting.filter(v => v.status_periksa === '1');
+      const active = poli.tickets.filter(v => v.status_keluar === '0');
+      const menunggu = active
+        .filter(v => v.status_periksa === '0')
+        .sort((a, b) => new Date(a.visit_date || 0) - new Date(b.visit_date || 0));
+      const diperiksa = active
+        .filter(v => v.status_periksa === '1')
+        .sort((a, b) => (b.call_times || 0) - (a.call_times || 0));
 
-      let currentCall = null;
-      if (diperiksa.length > 0) {
-        currentCall = diperiksa[0];
-      } else if (menunggu.length > 0) {
-        currentCall = menunggu[0];
+      const lastCalledId = lastCalledByClinic[poli.clinic_id];
+      let currentCall = lastCalledId ? active.find(v => v.visit_id === lastCalledId) : null;
+      if (!currentCall) {
+        if (diperiksa.length > 0) {
+          currentCall = diperiksa[0];
+        } else if (menunggu.length > 0) {
+          currentCall = menunggu[0];
+        }
       }
+
+      const nextWaiting = menunggu.length > 0 ? menunggu[0] : null;
 
       return {
         clinic_id: poli.clinic_id,
         clinic_name: poli.clinic_name,
         current_call: currentCall,
+        next_waiting: nextWaiting,
         current_ticket: currentCall?.ticket_no || '-',
         patient_name: currentCall?.patient_name || '-',
+        call_times: currentCall?.call_times || 0,
         total_waiting: menunggu.length,
-        next_ticket: menunggu.length > 0 ? menunggu[0].ticket_no : null
+        next_ticket: nextWaiting ? nextWaiting.ticket_no : null
       };
     });
   }
 
-  async function callNext(visitId) {
+  async function callVisit(visit) {
+    if (!visit) return;
+    callingVisitId = visit.visit_id;
     try {
-      const visit = visits.find(v => v.visit_id === visitId);
-      if (!visit) return;
-
       const newCallTimes = (visit.call_times || 0) + 1;
 
       const { error } = await supabase
@@ -177,13 +239,23 @@
           call_times: newCallTimes,
           status_periksa: '1'
         })
-        .eq('visit_id', visitId);
+        .eq('visit_id', visit.visit_id);
 
       if (error) throw error;
 
+      lastCalledByClinic = {
+        ...lastCalledByClinic,
+        [visit.clinic_id]: visit.visit_id
+      };
+
+      announceQueue(visit);
       await refreshAll();
     } catch (err) {
-      console.error('Call next error:', err);
+      console.error('Call visit error:', err);
+    } finally {
+      setTimeout(() => {
+        if (callingVisitId === visit.visit_id) callingVisitId = null;
+      }, 2000);
     }
   }
 
@@ -450,10 +522,15 @@
 
                 <div class="p-4 bg-gray-50">
                   {#if poli.current_call && poli.current_ticket !== '-'}
-                    <div class="text-center mb-3">
-                      <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Sedang Dipanggil</p>
-                      <p class="text-4xl font-bold text-primary-600 font-mono leading-none">{poli.current_ticket}</p>
-                      <p class="text-sm text-gray-600 mt-1">{poli.patient_name}</p>
+                    <div class="text-center mb-3 {callingVisitId === poli.current_call.visit_id ? 'animate-pulse' : ''}">
+                      <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">
+                        {poli.current_call.status_periksa === '1' ? 'Sedang Dipanggil' : 'Antrean Berikutnya'}
+                      </p>
+                      <p class="text-3xl font-bold text-primary-600 font-mono leading-none">{poli.current_ticket}</p>
+                      <p class="text-sm font-medium text-gray-700 mt-1">{poli.patient_name}</p>
+                      {#if poli.call_times > 0}
+                        <p class="text-[11px] text-emerald-600 mt-0.5">Dipanggil {poli.call_times}x</p>
+                      {/if}
                     </div>
                   {:else}
                     <div class="text-center mb-3">
@@ -462,21 +539,36 @@
                     </div>
                   {/if}
 
-                  {#if poli.total_waiting > 0}
-                    <button
-                      class="w-full btn-success btn-sm text-xs flex items-center justify-center gap-2"
-                      onclick={() => poli.current_call && callNext(poli.current_call.visit_id)}
-                    >
-                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
-                      </svg>
-                      Panggil
-                    </button>
-                  {:else}
-                    <button class="w-full btn-secondary btn-sm text-xs" disabled>
-                      Antrian Kosong
-                    </button>
-                  {/if}
+                  <div class="flex items-center gap-1.5">
+                    {#if poli.next_waiting}
+                      <button
+                        class="flex-1 btn-success btn-sm text-xs flex items-center justify-center gap-1.5"
+                        onclick={() => callVisit(poli.next_waiting)}
+                        title="Panggil Antrean Berikutnya"
+                      >
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" />
+                        </svg>
+                        Panggil Berikutnya
+                      </button>
+                    {:else}
+                      <button class="flex-1 btn-secondary btn-sm text-xs" disabled>
+                        Antrian Kosong
+                      </button>
+                    {/if}
+                    {#if poli.current_call && poli.current_call.status_periksa === '1'}
+                      <button
+                        class="btn-icon-sm btn-icon-secondary shrink-0"
+                        onclick={() => callVisit(poli.current_call)}
+                        title="Panggil Ulang Pasien Ini"
+                        aria-label="Panggil Ulang Pasien Ini"
+                      >
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
+                        </svg>
+                      </button>
+                    {/if}
+                  </div>
 
                   {#if poli.next_ticket && poli.next_ticket !== poli.current_ticket}
                     <p class="text-center text-xs text-gray-400 mt-2">

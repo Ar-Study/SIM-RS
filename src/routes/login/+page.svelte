@@ -370,41 +370,6 @@
             {/if}
           </button>
         </form>
-
-        <!-- Setup Instructions -->
-        <div class="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-xl">
-          <p class="text-xs text-amber-700 font-semibold mb-2">
-            Pertama kali setup?
-          </p>
-          <ol class="text-xs text-amber-600 space-y-1 list-decimal list-inside">
-            <li>Buka Supabase Dashboard</li>
-            <li>
-              Jalankan SQL di <code class="bg-amber-100 px-1 rounded"
-                >supabase/migrations/001_initial_schema.sql</code
-              >
-            </li>
-            <li>
-              Jalankan seed di <code class="bg-amber-100 px-1 rounded"
-                >002_seed_data.sql</code
-              >
-            </li>
-            <li>Buat user di Auth > Users (email & password)</li>
-            <li>
-              Isi password di <code class="bg-amber-100 px-1 rounded">.env</code
-              >
-            </li>
-          </ol>
-        </div>
-
-        <!-- Credentials hint -->
-        <div class="mt-4 p-4 bg-blue-50 border border-blue-100 rounded-xl">
-          <p class="text-xs text-blue-600 text-center">
-            <span class="font-medium">Demo:</span> admin@simrs.com / password123
-          </p>
-          <p class="text-[10px] text-blue-400 text-center mt-1">
-            (Buat user di Supabase Auth > Users terlebih dahulu)
-          </p>
-        </div>
       </div>
 
       <!-- Footer -->

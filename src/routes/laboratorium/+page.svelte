@@ -12,6 +12,7 @@
   let orders = $state([]);
   let completedOrders = $state([]);
   let selectedOrder = $state(null);
+  let detailOrder = $state(null);
   let resultItems = $state([]);
 
   let stats = $derived({
@@ -478,7 +479,7 @@
                           </button>
                         {:else if order.status === 'in_progress'}
                           <button class="btn-success btn-sm text-xs" onclick={() => openInputHasil(order)}>
-                            <svg class="w-3.5 h-3.5 inline-block mr-1" fill="none" viewBox="openInputHasil0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <svg class="w-3.5 h-3.5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                               <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
                             </svg>
                             Input Hasil
@@ -678,6 +679,7 @@
                     <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">Tgl Selesai</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-center">Jumlah Item</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                    <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -707,6 +709,19 @@
                       <td class="table-cell">
                         <span class="badge badge-success">Selesai</span>
                       </td>
+                      <td class="table-cell text-right">
+                        <button
+                          class="btn-icon-sm btn-icon-primary"
+                          onclick={() => detailOrder = order}
+                          title="Lihat Detail Hasil Lab"
+                          aria-label="Lihat Detail Hasil Lab"
+                        >
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                          </svg>
+                        </button>
+                      </td>
                     </tr>
                   {/each}
                 </tbody>
@@ -718,3 +733,108 @@
     </div>
   </div>
 </div>
+
+{#if detailOrder}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-indigo-50/60">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">Detail Hasil Laboratorium</h3>
+          <p class="text-xs text-gray-500 font-mono">{detailOrder.order_id || `LAB-${detailOrder.id}`} • {detailOrder.visit_id || '-'}</p>
+        </div>
+        <button
+          class="btn-icon-sm btn-icon-secondary"
+          onclick={() => detailOrder = null}
+          title="Tutup"
+          aria-label="Tutup"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50 p-4 rounded-xl border border-gray-200/80 text-sm">
+          <div>
+            <p class="text-xs text-gray-500">Pasien</p>
+            <p class="font-semibold text-gray-900">{detailOrder.patient_name}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-500">Dokter Pengirim</p>
+            <p class="font-semibold text-gray-900">{detailOrder.doctor_name}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-500">Tgl Order</p>
+            <p class="font-medium text-gray-700 text-xs mt-0.5">{formatDateTime(detailOrder.order_date || detailOrder.created_at)}</p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-500">Tgl Selesai</p>
+            <p class="font-medium text-emerald-700 text-xs mt-0.5">{formatDateTime(detailOrder.completed_at)}</p>
+          </div>
+        </div>
+
+        {#if detailOrder.test_name}
+          <div class="text-sm">
+            <span class="text-xs text-gray-500 uppercase font-semibold">Pemeriksaan:</span>
+            <span class="ml-2 font-semibold text-gray-900">{detailOrder.test_name}</span>
+            {#if detailOrder.category}
+              <span class="ml-2 badge badge-gray">{detailOrder.category}</span>
+            {/if}
+          </div>
+        {/if}
+
+        {#if detailOrder.analysis_items && detailOrder.analysis_items.length > 0}
+          <div class="overflow-x-auto border border-gray-200 rounded-xl">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="table-header">
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Parameter</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Hasil</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Nilai Normal</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Satuan</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                {#each detailOrder.analysis_items as item}
+                  {@const isAbn = item.flag === 'H' || item.flag === 'abnormal'}
+                  <tr>
+                    <td class="px-4 py-2.5 font-medium text-gray-900">{item.analysis_name || '-'}</td>
+                    <td class="px-4 py-2.5 font-semibold {isAbn ? 'text-red-600' : 'text-gray-900'}">{item.result || '-'}</td>
+                    <td class="px-4 py-2.5 text-gray-600">{item.normal_value || '-'}</td>
+                    <td class="px-4 py-2.5 text-gray-500">{item.unit || '-'}</td>
+                    <td class="px-4 py-2.5">
+                      <span class="badge {isAbn ? 'badge-danger' : 'badge-success'}">
+                        {isAbn ? 'Abnormal' : 'Normal'}
+                      </span>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+
+        {#if detailOrder.results}
+          <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+            <p class="text-xs font-semibold text-emerald-700 uppercase mb-1">Ringkasan Hasil</p>
+            <p class="text-sm text-gray-800 whitespace-pre-line">{detailOrder.results}</p>
+          </div>
+        {/if}
+
+        {#if detailOrder.notes}
+          <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
+            <p class="text-xs font-semibold text-gray-500 uppercase mb-1">Catatan</p>
+            <p class="text-sm text-gray-700 whitespace-pre-line">{detailOrder.notes}</p>
+          </div>
+        {/if}
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-gray-200 bg-gray-50">
+        <button class="btn-secondary btn-sm" onclick={() => window.print()}>Cetak</button>
+        <button class="btn-primary btn-sm" onclick={() => detailOrder = null}>Tutup</button>
+      </div>
+    </div>
+  </div>
+{/if}

@@ -16,38 +16,42 @@
   let doctor = $state(null);
   let clinic = $state(null);
   let prescriptions = $state([]);
+  let rxDisplayItems = $state([]);
   let notes = $state('');
 
-  let dispensedItems = $state({});
+  let selectedToDispense = $state({});
 
   const totalHarga = $derived(
-    prescriptions.reduce((sum, rx) => {
-      const price = rx.sell_price || rx.drugs?.sell_price || 0;
-      return sum + (price * (rx.qty || 0));
+    rxDisplayItems.reduce((sum, item) => {
+      return sum + ((item.unit_price || 0) * (item.qty || 0));
     }, 0)
   );
 
-  const allDispensed = $derived(
-    prescriptions.length > 0 && prescriptions.every(rx => dispensedItems[rx.id])
+  const hasPending = $derived(
+    rxDisplayItems.some(item => !item.already_dispensed)
   );
 
   async function fetchVisitData() {
     try {
-      const { data, error } = await supabase
-        .from('patient_visitations')
-        .select(`
-          *,
-          patients:patient_id ( patient_id, full_name, no_registration, date_of_birth, gender, phone, address ),
-          doctors:doctor_id ( employee_id, full_name )
-        `)
-        .eq('visit_id', visitId)
-        .single();
+      const [{ data, error }, { data: clinicRows }] = await Promise.all([
+        supabase
+          .from('patient_visitations')
+          .select(`
+            *,
+            patients:patient_id ( patient_id, full_name, no_registration, date_of_birth, gender, phone, address ),
+            doctors:doctor_id ( employee_id, full_name )
+          `)
+          .eq('visit_id', visitId)
+          .single(),
+        supabase.from('clinics').select('clinic_id, name')
+      ]);
 
       if (error) throw error;
       visit = data;
-      patient = data.patients;
-      doctor = data.doctors;
-      clinic = data.clinics;
+      patient = Array.isArray(data.patients) ? data.patients[0] : data.patients;
+      doctor = Array.isArray(data.doctors) ? data.doctors[0] : data.doctors;
+      const matchedClinic = (clinicRows || []).find(c => c.clinic_id === data.clinic_id);
+      clinic = matchedClinic || (data.clinic_id === 'POL-IGD' ? { name: 'IGD' } : { name: data.clinic_id || '-' });
     } catch (err) {
       console.error('Fetch visit error:', err);
     }
@@ -59,7 +63,11 @@
         .from('prescriptions')
         .select(`
           *,
-          drugs:drug_id ( drug_id, name, unit, sell_price, stock, generic_name )
+          drugs:drug_id ( drug_id, name, unit, sell_price, stock, generic_name ),
+          prescription_items (
+            *,
+            drugs:drug_id ( drug_id, name, unit, sell_price, stock, generic_name )
+          )
         `)
         .eq('visit_id', visitId)
         .order('created_at', { ascending: true });
@@ -67,76 +75,139 @@
       if (error) throw error;
       prescriptions = data || [];
 
-      const existing = {};
-      prescriptions.forEach(rx => {
-        if (rx.status === 'dispensed') {
-          existing[rx.id] = true;
+      const items = [];
+      const initialSelected = {};
+
+      for (const rx of prescriptions) {
+        const childItems = Array.isArray(rx.prescription_items) ? rx.prescription_items : [];
+        if (childItems.length > 0) {
+          for (const ci of childItems) {
+            const drugObj = Array.isArray(ci.drugs) ? ci.drugs[0] : ci.drugs;
+            const alreadyDispensed = rx.status === 'dispensed' || ci.is_dispensed === true;
+            const key = `pi-${ci.id}`;
+            items.push({
+              key,
+              prescription_id: rx.id,
+              prescription_item_id: ci.id,
+              visit_id: rx.visit_id,
+              drug_id: ci.drug_id,
+              drug_name: drugObj?.name || ci.drug_id || 'Obat',
+              drug_unit: drugObj?.unit || '',
+              drug_stock: drugObj?.stock ?? null,
+              qty: ci.quantity || 1,
+              dosage: ci.dosage || '-',
+              frequency: ci.frequency || '-',
+              instruction: ci.instruction || '-',
+              unit_price: ci.unit_price || drugObj?.sell_price || 0,
+              already_dispensed: alreadyDispensed
+            });
+            if (!alreadyDispensed) initialSelected[key] = true;
+          }
+        } else {
+          const drugObj = Array.isArray(rx.drugs) ? rx.drugs[0] : rx.drugs;
+          const alreadyDispensed = rx.status === 'dispensed';
+          const key = `rx-${rx.id}`;
+          items.push({
+            key,
+            prescription_id: rx.id,
+            prescription_item_id: null,
+            visit_id: rx.visit_id,
+            drug_id: rx.drug_id,
+            drug_name: rx.drug_name || drugObj?.name || 'Obat',
+            drug_unit: drugObj?.unit || '',
+            drug_stock: drugObj?.stock ?? null,
+            qty: rx.qty || 1,
+            dosage: rx.dosage || '-',
+            frequency: rx.frequency || '-',
+            instruction: rx.instruction || '-',
+            unit_price: rx.sell_price || drugObj?.sell_price || 0,
+            already_dispensed: alreadyDispensed
+          });
+          if (!alreadyDispensed) initialSelected[key] = true;
         }
-      });
-      dispensedItems = existing;
+      }
+
+      rxDisplayItems = items;
+      selectedToDispense = initialSelected;
     } catch (err) {
       console.error('Fetch prescriptions error:', err);
     }
   }
 
-  function toggleDispensed(rxId) {
-    dispensedItems = { ...dispensedItems, [rxId]: !dispensedItems[rxId] };
+  function toggleSelect(key) {
+    selectedToDispense = { ...selectedToDispense, [key]: !selectedToDispense[key] };
   }
 
   async function dispenseAll() {
     if (saving) return;
+
+    const toDispense = rxDisplayItems.filter(item => !item.already_dispensed && selectedToDispense[item.key]);
+    if (toDispense.length === 0) {
+      alert('Pilih minimal 1 obat untuk diserahkan.');
+      return;
+    }
+
     saving = true;
     dispensing = true;
 
     try {
-      const undispensed = prescriptions.filter(rx => !dispensedItems[rx.id]);
       const now = new Date().toISOString();
+      const affectedPrescriptionIds = new Set();
 
-      for (const rx of undispensed) {
-        const newStock = (rx.drugs?.stock || 0) - (rx.qty || 0);
-        // console.log("visit_id", rx.visit_id);
+      for (const item of toDispense) {
+        affectedPrescriptionIds.add(item.prescription_id);
+
+        if (item.prescription_item_id) {
+          const { error: piError } = await supabase
+            .from('prescription_items')
+            .update({ is_dispensed: true })
+            .eq('id', item.prescription_item_id);
+          if (piError) throw piError;
+        }
+
+        // Add billing for prescription dispensing
+        await addDrugBill(item.visit_id, item.drug_id, item.drug_name, item.qty, item.prescription_item_id || item.prescription_id);
+
+        if (item.drug_id && item.drug_stock !== null) {
+          const newStock = Math.max(0, (item.drug_stock || 0) - (item.qty || 0));
+          const { error: stockError } = await supabase
+            .from('drugs')
+            .update({ stock: newStock })
+            .eq('drug_id', item.drug_id);
+
+          if (stockError) console.warn('Update stock warning:', stockError);
+
+          const { error: logError } = await supabase
+            .from('drug_stock_logs')
+            .insert({
+              drug_id: item.drug_id,
+              change_type: 'out',
+              quantity: -(item.qty || 0),
+              reference: `resep-${visitId}`,
+              notes: `Resep ${visitId} - ${patient?.full_name || '-'}`
+            });
+
+          if (logError) console.warn('Stock log warning:', logError);
+        }
+      }
+
+      for (const rxId of affectedPrescriptionIds) {
         const { error: rxError } = await supabase
           .from('prescriptions')
           .update({
             status: 'dispensed',
             dispensed_at: now,
-            dispensed_notes: notes
+            dispensed_notes: notes || null
           })
-          .eq('id', rx.id);
-
+          .eq('id', rxId);
         if (rxError) throw rxError;
-
-        // Add billing for prescription dispensing
-        const drugName = rx.drug_name || (rx.drugs ? rx.drugs.name : null) || 'Obat';
-        await addDrugBill(rx.visit_id, rx.drug_id, drugName, rx.qty, rx.id);
-
-        if (rx.drug_id && rx.drugs) {
-          const { error: stockError } = await supabase
-            .from('drugs')
-            .update({ stock: Math.max(0, newStock) })
-            .eq('drug_id', rx.drug_id);
-
-          if (stockError) throw stockError;
-
-          const { error: logError } = await supabase
-            .from('drug_stock_logs')
-            .insert({
-              drug_id: rx.drug_id,
-              change_type: 'out',
-              quantity: -(rx.qty || 0),
-              reference: `resep-${visitId}`,
-              notes: `Resep ${visitId} - ${patient?.full_name || '-'}`
-            });
-
-          if (logError) throw logError;
-        }
       }
 
       await fetchPrescriptions();
       goto(withBasePath('/farmasi'));
     } catch (err) {
       console.error('Dispense error:', err);
-      alert('Gagal menyerahkan resep. Silakan coba lagi.');
+      alert('Gagal menyerahkan resep: ' + (err?.message || 'Silakan coba lagi.'));
     } finally {
       saving = false;
       dispensing = false;
@@ -234,7 +305,7 @@
         </div>
       </div>
 
-      {#if prescriptions.length === 0}
+      {#if rxDisplayItems.length === 0}
         <div class="text-center py-12 text-gray-400">
           <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23.693L5 14.5" />
@@ -257,40 +328,39 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
-              {#each prescriptions as rx, i}
-                {@const price = rx.sell_price || rx.drugs?.sell_price || 0}
-                {@const subtotal = price * (rx.qty || 0)}
-                {@const isDispensed = dispensedItems[rx.id] || rx.status === 'dispensed'}
-                <tr class="hover:bg-gray-50 transition-colors {isDispensed ? 'bg-emerald-50/50' : ''}">
+              {#each rxDisplayItems as item, i}
+                {@const subtotal = (item.unit_price || 0) * (item.qty || 0)}
+                {@const isChecked = item.already_dispensed || selectedToDispense[item.key]}
+                <tr class="hover:bg-gray-50 transition-colors {isChecked ? 'bg-emerald-50/50' : ''}">
                   <td class="table-cell text-gray-400 font-mono text-xs">{i + 1}</td>
                   <td class="table-cell">
                     <div>
-                      <p class="font-medium text-gray-900">{rx.drug_name || rx.drugs?.name || '-'}</p>
-                      {#if rx.drugs?.code}
-                        <p class="text-xs text-gray-400 font-mono">{rx.drugs.code}</p>
+                      <p class="font-medium text-gray-900">{item.drug_name}</p>
+                      {#if item.drug_id}
+                        <p class="text-xs text-gray-400 font-mono">{item.drug_id}</p>
                       {/if}
                     </div>
                   </td>
                   <td class="table-cell text-center">
-                    <span class="font-semibold text-gray-900">{rx.qty}</span>
-                    <span class="text-xs text-gray-400 ml-1">{rx.drugs?.unit || ''}</span>
+                    <span class="font-semibold text-gray-900">{item.qty}</span>
+                    <span class="text-xs text-gray-400 ml-1">{item.drug_unit}</span>
                   </td>
-                  <td class="table-cell text-gray-600 hidden md:table-cell">{rx.dosage || '-'}</td>
-                  <td class="table-cell text-gray-600 hidden md:table-cell">{rx.frequency || '-'}</td>
-                  <td class="table-cell text-gray-600 hidden lg:table-cell">{rx.instruction || '-'}</td>
+                  <td class="table-cell text-gray-600 hidden md:table-cell">{item.dosage}</td>
+                  <td class="table-cell text-gray-600 hidden md:table-cell">{item.frequency}</td>
+                  <td class="table-cell text-gray-600 hidden lg:table-cell">{item.instruction}</td>
                   <td class="table-cell text-right font-semibold text-gray-900">{formatCurrency(subtotal)}</td>
                   <td class="table-cell text-center">
-                    {#if rx.status === 'dispensed'}
+                    {#if item.already_dispensed}
                       <span class="badge badge-success">Diserahkan</span>
                     {:else}
                       <label class="inline-flex items-center gap-2 cursor-pointer">
                         <input
                           type="checkbox"
                           class="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                          checked={dispensedItems[rx.id] || false}
-                          onchange={() => toggleDispensed(rx.id)}
+                          checked={selectedToDispense[item.key] || false}
+                          onchange={() => toggleSelect(item.key)}
                         />
-                        <span class="text-xs text-gray-500">Serahkan</span>
+                        <span class="text-xs text-gray-600">Serahkan</span>
                       </label>
                     {/if}
                   </td>
@@ -320,7 +390,7 @@
       </div>
     </div>
 
-    {#if prescriptions.some(rx => rx.status !== 'dispensed')}
+    {#if hasPending}
       <div class="flex justify-end">
         <button
           class="btn-success"
