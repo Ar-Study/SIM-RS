@@ -5,6 +5,8 @@
   import { supabase } from '$lib/supabase';
   import { getCurrentUser, signOut } from '$lib/auth';
   import { withBasePath } from '$lib/utils/helpers';
+  import { canAccessPath } from '$lib/utils/rbac';
+  import { toast } from '$lib/toast.svelte.js';
   import { onMount } from 'svelte';
   import Toast from '$lib/Toast.svelte';
   import '../app.css';
@@ -137,7 +139,9 @@
           user = null;
           profile = null;
           goto(withBasePath('/login'));
-        } else if (event === 'SIGNED_IN' && session) {
+        } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+          // Set user synchronously to prevent redirect race on first login click
+          user = session.user;
           getCurrentUser().then(u => {
             if (u) {
               user = u;
@@ -168,9 +172,23 @@
   const isAPMPage = $derived(currentPath.startsWith('/apm'));
   const isPublicPage = $derived(isLoginPage || isAPMPage);
 
+  const filteredNavSections = $derived.by(() => {
+    const role = profile?.role;
+    if (!role || role === 'admin') return navSections;
+    return navSections
+      .map(section => ({
+        ...section,
+        items: section.items.filter(item => canAccessPath(role, item.href))
+      }))
+      .filter(section => section.items.length > 0);
+  });
+
   $effect(() => {
     if (!loading && !user && !isPublicPage) {
       goto(withBasePath('/login'), { replaceState: true });
+    } else if (!loading && user && profile?.role && !isPublicPage && !canAccessPath(profile.role, currentPath)) {
+      toast.error('Anda tidak memiliki akses ke halaman tersebut');
+      goto(withBasePath('/'), { replaceState: true });
     }
   });
 </script>
@@ -226,7 +244,7 @@
       </div>
 
       <nav class="flex-1 overflow-y-auto py-3 px-2 scrollbar-thin">
-        {#each navSections as section}
+        {#each filteredNavSections as section}
           {#if section.title}
             {#if !sidebarCollapsed}
               <button

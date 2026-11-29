@@ -88,11 +88,45 @@
     }
   }
 
+  async function fetchExistingInvoice() {
+    try {
+      const { data } = await supabase
+        .from('billing_invoices')
+        .select('invoice_id, status, payment_method, paid_amount, discount, net_amount')
+        .eq('visit_id', visitId)
+        .eq('status', 'paid')
+        .maybeSingle();
+      if (data) {
+        invoiceNo = data.invoice_id;
+        paymentMethod = data.payment_method || 'tunai';
+        amountReceived = data.paid_amount || data.net_amount || 0;
+        discount = data.discount || 0;
+        paymentDone = true;
+      }
+    } catch (err) {
+      console.error('Fetch existing invoice error:', err);
+    }
+  }
+
   async function processPayment() {
+    if (paymentDone || processing) return;
     if (paymentMethod === 'tunai' && Number(amountReceived) < netAmount) return;
     processing = true;
 
     try {
+      const { data: existingPaid } = await supabase
+        .from('billing_invoices')
+        .select('invoice_id')
+        .eq('visit_id', visitId)
+        .eq('status', 'paid')
+        .maybeSingle();
+
+      if (existingPaid) {
+        invoiceNo = existingPaid.invoice_id;
+        paymentDone = true;
+        return;
+      }
+
       const { data: invoiceData, error: invoiceErr } = await supabase
         .from('billing_invoices')
         .insert({
@@ -130,7 +164,7 @@
 
   function printReceipt() {
     if (invoiceNo) {
-      window.open(`/kasir/kuitansi/${invoiceNo}`, '_blank');
+      window.open(withBasePath(`/kasir/kuitansi/${invoiceNo}`), '_blank');
     } else {
       window.print();
     }
@@ -142,7 +176,10 @@
 
   onMount(async () => {
     loading = true;
-    await Promise.all([fetchVisitData(), fetchBills()]);
+    await Promise.all([fetchVisitData(), fetchBills(), fetchExistingInvoice()]);
+    if (visit?.status_pembayaran === '1') {
+      paymentDone = true;
+    }
     loading = false;
   });
 </script>

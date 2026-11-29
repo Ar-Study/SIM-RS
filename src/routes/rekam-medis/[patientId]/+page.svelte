@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { supabase } from '$lib/supabase.js';
-  import { formatDate, formatDateTime, withBasePath } from '$lib/utils/helpers.js';
+  import { formatCurrency, formatDate, formatDateTime, withBasePath } from '$lib/utils/helpers.js';
   import { VISIT_TYPES, PAYOR_TYPES } from '$lib/utils/constants.js';
 
   let patientId = $derived(page.params.patientId);
@@ -16,13 +16,17 @@
   let allLabResults = $state([]);
   let allRadiologyResults = $state([]);
   let allPrescriptions = $state([]);
+  let allTindakan = $state([]);
+  let allCppt = $state([]);
   let resumeData = $state(null);
 
   let printDropdownOpen = $state(false);
 
   const tabs = [
     { id: 'kunjungan', label: 'Riwayat Kunjungan', icon: 'calendar' },
+    { id: 'cppt', label: 'CPPT / SOAP', icon: 'file-text' },
     { id: 'diagnosis', label: 'Diagnosis', icon: 'activity' },
+    { id: 'tindakan', label: 'Tindakan', icon: 'activity' },
     { id: 'lab', label: 'Riwayat Lab', icon: 'flask' },
     { id: 'radiologi', label: 'Riwayat Radiologi', icon: 'scan' },
     { id: 'resep', label: 'Riwayat Resep/Obat', icon: 'pill' },
@@ -419,6 +423,38 @@
     goto(withBasePath('/rekam-medis'));
   }
 
+  async function fetchAllTindakan() {
+    try {
+      const visitIds = visits.map(v => v.visit_id);
+      if (visitIds.length === 0) { allTindakan = []; return; }
+      const { data, error } = await supabase
+        .from('treatment_bills')
+        .select('*')
+        .in('visit_id', visitIds)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      allTindakan = data || [];
+    } catch (err) {
+      console.error('Fetch tindakan error:', err);
+    }
+  }
+
+  async function fetchAllCppt() {
+    try {
+      const visitIds = visits.map(v => v.visit_id);
+      if (visitIds.length === 0) { allCppt = []; return; }
+      const { data, error } = await supabase
+        .from('cppt')
+        .select('*')
+        .in('visit_id', visitIds)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      allCppt = data || [];
+    } catch (err) {
+      console.error('Fetch cppt error:', err);
+    }
+  }
+
   onMount(async () => {
     loading = true;
     await fetchPatientData();
@@ -427,7 +463,9 @@
       fetchAllDiagnoses(),
       fetchAllLabResults(),
       fetchAllRadiologyResults(),
-      fetchAllPrescriptions()
+      fetchAllPrescriptions(),
+      fetchAllTindakan(),
+      fetchAllCppt()
     ]);
     buildResume();
     loading = false;
@@ -750,6 +788,77 @@
                 </svg>
                 <p class="text-sm font-medium">Belum ada riwayat radiologi</p>
               </div>
+            {/if}
+          </div>
+
+        {:else if activeTab === 'cppt'}
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-semibold text-gray-900">Riwayat CPPT / SOAP</h3>
+              <span class="badge badge-gray">{allCppt.length} catatan</span>
+            </div>
+            {#if allCppt.length > 0}
+              <div class="space-y-3">
+                {#each allCppt as c}
+                  <div class="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-2">
+                    <div class="flex items-center justify-between text-xs text-gray-500">
+                      <span class="font-mono font-semibold text-primary-700">{c.visit_id}</span>
+                      <span>{formatDateTime(c.created_at)}</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                      <div><span class="font-semibold text-gray-700">S (Subyektif):</span> <span class="text-gray-600">{c.subyektif || '-'}</span></div>
+                      <div><span class="font-semibold text-gray-700">O (Obyektif):</span> <span class="text-gray-600">{c.obyektif || '-'}</span></div>
+                      <div><span class="font-semibold text-gray-700">A (Assessment):</span> <span class="text-gray-600">{c.assessment || '-'}</span></div>
+                      <div><span class="font-semibold text-gray-700">P (Planning):</span> <span class="text-gray-600">{c.planning || '-'}</span></div>
+                    </div>
+                    {#if c.instruksi}
+                      <div class="text-xs text-gray-600 pt-1 border-t border-gray-200">
+                        <span class="font-semibold text-gray-700">Instruksi:</span> {c.instruksi}
+                      </div>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            {:else}
+              <p class="text-sm text-gray-400 text-center py-12">Belum ada catatan CPPT / SOAP</p>
+            {/if}
+          </div>
+
+        {:else if activeTab === 'tindakan'}
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-semibold text-gray-900">Riwayat Tindakan & Layanan</h3>
+              <span class="badge badge-gray">{allTindakan.length} item</span>
+            </div>
+            {#if allTindakan.length > 0}
+              <div class="overflow-x-auto">
+                <table class="w-full">
+                  <thead>
+                    <tr class="table-header">
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase w-10">#</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tanggal</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">ID Kunjungan</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Kategori</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tindakan / Layanan</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Biaya</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100">
+                    {#each allTindakan as item, i}
+                      <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="table-cell text-gray-400 font-mono text-xs">{i + 1}</td>
+                        <td class="table-cell text-gray-500 text-xs">{formatDateTime(item.created_at)}</td>
+                        <td class="table-cell font-mono text-xs text-primary-700">{item.visit_id}</td>
+                        <td class="table-cell"><span class="badge badge-gray">{item.tariff_type || 'Tindakan'}</span></td>
+                        <td class="table-cell font-medium text-gray-900">{item.description || '-'}</td>
+                        <td class="table-cell text-right font-semibold text-gray-900">{formatCurrency(item.amount || 0)}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {:else}
+              <p class="text-sm text-gray-400 text-center py-12">Belum ada riwayat tindakan atau layanan</p>
             {/if}
           </div>
 

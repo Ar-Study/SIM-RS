@@ -19,6 +19,7 @@
   let activeTab = $state('asessment');
 
   let visit = $state(null);
+  let isVisitLocked = $derived(visit?.visit_type === 'rawat_inap' || visit?.status_keluar === '1');
   let patient = $state(null);
   let clinic = $state(null);
   let doctor = $state(null);
@@ -321,6 +322,7 @@ async function saveAssessment() {
 }
 
   async function saveCppt() {
+    if (isVisitLocked) { toast('Kunjungan sudah masuk Rawat Inap / selesai, tidak dapat ditambah di Rawat Jalan.', 'error'); return; }
     if (!newCppt.subyektif.trim() && !newCppt.obyektif.trim()) return;
     saving = true;
     try {
@@ -368,6 +370,7 @@ async function saveAssessment() {
   }
 
   async function addDiagnosis(diagnosisId, type = 'primer') {
+    if (isVisitLocked) { toast('Kunjungan sudah masuk Rawat Inap / selesai, tidak dapat diubah di Rawat Jalan.', 'error'); return; }
     try {
       if (!diagnosisId) return;
 
@@ -499,6 +502,7 @@ async function saveAssessment() {
   }
 
   async function addBill(tariff) {
+    if (isVisitLocked) { toast('Kunjungan sudah masuk Rawat Inap / selesai, tidak dapat ditambah di Rawat Jalan.', 'error'); return; }
     try {
       const { error } = await supabase
         .from('treatment_bills')
@@ -766,36 +770,61 @@ async function saveAssessment() {
         Kembali
       </button>
       <h1 class="text-xl font-bold text-gray-900">Pemeriksaan Pasien</h1>
-      {#if visit.status_periksa === '1'}
+      {#if visit.visit_type === 'rawat_inap'}
+        <span class="badge badge-warning">Sudah Masuk Rawat Inap</span>
+      {:else if visit.status_keluar === '1'}
+        <span class="badge badge-info">Sudah Selesai / Keluar</span>
+      {:else if visit.status_periksa === '1'}
         <span class="badge badge-success">Sudah Diperiksa</span>
       {:else}
         <span class="badge badge-warning">Belum Diperiksa</span>
       {/if}
       <div class="ml-auto flex items-center gap-2">
-        <a
-          href={withBasePath(`/rawat-inap/admit?visit_id=${visitId}`)}
-          class="btn-secondary btn-sm inline-flex items-center gap-1.5 text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-300"
-          title="Pindahkan pasien ke Rawat Inap (Admit)"
-        >
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          <span>Admit ke Ranap</span>
-        </a>
-        {#if visit.status_periksa === '1'}
-          <button class="btn-secondary btn-sm" onclick={() => markExamined(false)} disabled={saving}>
-            Batalkan Periksa
-          </button>
-        {:else}
-          <button class="btn-success btn-sm" onclick={() => markExamined(true)} disabled={saving}>
-            <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        {#if !isVisitLocked}
+          <a
+            href={withBasePath(`/rawat-inap/admit?visit_id=${visitId}`)}
+            class="btn-secondary btn-sm inline-flex items-center gap-1.5 text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-300"
+            title="Pindahkan pasien ke Rawat Inap (Admit)"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            Selesai Periksa
-          </button>
+            <span>Admit ke Ranap</span>
+          </a>
+          {#if visit.status_periksa === '1'}
+            <button class="btn-secondary btn-sm" onclick={() => markExamined(false)} disabled={saving}>
+              Batalkan Periksa
+            </button>
+          {:else}
+            <button class="btn-success btn-sm" onclick={() => markExamined(true)} disabled={saving}>
+              <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+              </svg>
+              Selesai Periksa
+            </button>
+          {/if}
+        {:else if visit.visit_type === 'rawat_inap'}
+          <a href={withBasePath(`/rawat-inap/${visitId}`)} class="btn-primary btn-sm">
+            Buka di Rawat Inap
+          </a>
         {/if}
       </div>
     </div>
+
+    {#if isVisitLocked}
+      <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center gap-3">
+        <svg class="w-5 h-5 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+        </svg>
+        <span>
+          {#if visit.visit_type === 'rawat_inap'}
+            Pasien ini sudah dialihkan ke <strong>Rawat Inap</strong>. Penambahan pemeriksaan di Rawat Jalan dikunci — silakan lanjutkan pemeriksaan di modul Rawat Inap.
+          {:else}
+            Kunjungan ini sudah dinyatakan <strong>Selesai / Pulang</strong>. Data pemeriksaan dikunci (hanya baca).
+          {/if}
+        </span>
+      </div>
+    {/if}
 
     <div class="card bg-gradient-to-r from-primary-50 to-blue-50 border-primary-200">
       <div class="flex flex-col md:flex-row md:items-center gap-4">

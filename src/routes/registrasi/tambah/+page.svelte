@@ -244,6 +244,18 @@
       let patientId = selectedPatient?.patient_id;
 
       if (showNewPatientForm && !selectedPatient) {
+        const cleanNik = (newPatient.nik || '').trim();
+        if (cleanNik) {
+          const { data: existingNik } = await supabase
+            .from('patients')
+            .select('patient_id, full_name, no_registration')
+            .eq('nik', cleanNik)
+            .maybeSingle();
+          if (existingNik) {
+            throw new Error(`NIK ${cleanNik} sudah terdaftar atas nama ${existingNik.full_name} (${existingNik.no_registration}). Silakan pilih melalui pencarian Pasien Lama.`);
+          }
+        }
+
         const { count } = await supabase
           .from('patients')
           .select('patient_id', { count: 'exact', head: true });

@@ -378,34 +378,6 @@
     </div>
   </div>
 
-  <!-- Flow Explanation Banner -->
-  <div class="bg-gradient-to-r from-primary-900 to-indigo-900 text-white rounded-2xl p-5 shadow-sm border border-primary-800">
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-      <div class="space-y-1">
-        <div class="flex items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white uppercase tracking-wider">
-            Alur Terintegrasi
-          </span>
-          <h2 class="text-base font-semibold">Id Rawat Jalan sebagai Kunci Transaksi Tunggal</h2>
-        </div>
-        <p class="text-xs text-primary-200 max-w-2xl leading-relaxed">
-          Semua transaksi pemeriksaan poli/IGD, tindakan, lab, radiologi, hingga kasir berawal dari <strong>ID Rawat Jalan (VST-...)</strong>. Saat pasien di-admit ke Rawat Inap, ID kunjungan ini tetap dipertahankan sehingga seluruh biaya dan riwayat tersambung utuh sampai kasir.
-        </p>
-      </div>
-      <div class="flex items-center gap-2 bg-black/25 px-3 py-2 rounded-xl text-xs font-mono text-primary-200 shrink-0">
-        <span>Reg / Poli</span>
-        <svg class="w-3.5 h-3.5 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-        </svg>
-        <span class="text-white font-bold">Admit Ranap</span>
-        <svg class="w-3.5 h-3.5 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-        </svg>
-        <span>Kasir</span>
-      </div>
-    </div>
-  </div>
-
   {#if error}
     <div class="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
       <svg class="w-5 h-5 text-red-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

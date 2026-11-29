@@ -3,7 +3,7 @@
   import { supabase } from '$lib/supabase.js';
   import { getClinicMap } from '$lib/utils/clinics.js';
   import { getCurrentUser } from '$lib/auth.js';
-  import { formatCurrency, withBasePath } from '$lib/utils/helpers.js';
+  import { formatCurrency, formatDateTime, withBasePath } from '$lib/utils/helpers.js';
   import { VISIT_TYPES } from '$lib/utils/constants.js';
 
   let user = $state(null);
@@ -139,7 +139,7 @@
             status_periksa,
             status_keluar,
             ticket_no,
-            patients:patient_id ( full_name, no_registration )
+            patients:patient_id ( full_name, no_registration, nik )
           `)
           .order('visit_date', { ascending: false })
           .limit(10),
@@ -165,6 +165,7 @@
         ...v,
         patient_name: v.patients?.full_name || '-',
         patient_no: v.patients?.no_registration || '-',
+        patient_nik: v.patients?.nik || '-',
         clinic_name: clinicMap[v.clinic_id] || v.clinic_id || '-'
       }));
 
@@ -267,7 +268,7 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Sedang Antrian</p>
+          <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Antrian Menunggu Hari Ini</p>
           <p class="text-2xl md:text-3xl font-bold text-gray-900">{queueCount}</p>
         </div>
       </div>
@@ -352,6 +353,8 @@
                 <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">#</th>
                 <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Pasien</th>
                 <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden sm:table-cell">ID Kunjungan</th>
+                <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">NIK</th>
+                <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden xl:table-cell">Tanggal</th>
                 <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">Poli</th>
                 <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Jenis</th>
                 <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
@@ -363,6 +366,8 @@
                   <td class="table-cell text-gray-400 font-mono text-xs">{i + 1}</td>
                   <td class="table-cell font-medium text-gray-900">{visit.patient_name}</td>
                   <td class="table-cell text-gray-500 hidden sm:table-cell font-mono text-xs">{visit.visit_id}</td>
+                  <td class="table-cell text-gray-500 hidden lg:table-cell font-mono text-xs">{visit.patient_nik}</td>
+                  <td class="table-cell text-gray-500 hidden xl:table-cell text-xs">{formatDateTime(visit.visit_date)}</td>
                   <td class="table-cell text-gray-600 hidden md:table-cell">{visit.clinic_name}</td>
                   <td class="table-cell">
                     <span class="badge {getVisitTypeBadge(visit.visit_type)}">{getVisitTypeLabel(visit.visit_type)}</span>
