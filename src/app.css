@@ -4,64 +4,91 @@
 
 @layer base {
   * {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   }
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-[#f9fafb] text-[#111827] antialiased;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-primary-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-700 transition-colors duration-200 shadow-sm active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-1.5 bg-primary-600 text-white px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors duration-150 shadow-card active:scale-[0.98] disabled:opacity-50;
   }
   .btn-secondary {
-    @apply bg-white text-gray-700 px-4 py-2 rounded-lg font-medium border border-gray-300 hover:bg-gray-50 transition-colors duration-200 shadow-sm active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-1.5 bg-white text-gray-700 px-3.5 py-2 rounded-lg text-sm font-medium border border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-700 transition-colors duration-150 shadow-card active:scale-[0.98] disabled:opacity-50;
   }
   .btn-success {
-    @apply bg-emerald-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-emerald-700 transition-colors duration-200 shadow-sm active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-1.5 bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors duration-150 shadow-card active:scale-[0.98] disabled:opacity-50;
   }
   .btn-danger {
-    @apply bg-red-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-red-700 transition-colors duration-200 shadow-sm active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-1.5 bg-red-600 text-white px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors duration-150 shadow-card active:scale-[0.98] disabled:opacity-50;
   }
   .btn-sm {
-    @apply text-sm px-3 py-1.5;
+    @apply text-xs px-2.5 py-1.5;
   }
+
+  /* Dropx-style Clean Icon-Only Action Buttons */
+  .btn-icon {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-95 disabled:opacity-40;
+  }
+  .btn-icon-sm {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-95 disabled:opacity-40;
+  }
+  .btn-icon-primary {
+    @apply btn-icon border-primary-600 bg-primary-600 text-white hover:bg-primary-700 shadow-card;
+  }
+  .btn-icon-secondary {
+    @apply btn-icon border-gray-200/80 bg-white text-gray-600 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600 shadow-card;
+  }
+  .btn-icon-success {
+    @apply btn-icon border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 shadow-card;
+  }
+  .btn-icon-danger {
+    @apply btn-icon border-red-600 bg-red-600 text-white hover:bg-red-700 shadow-card;
+  }
+  .btn-icon-amber {
+    @apply btn-icon border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 shadow-card;
+  }
+
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-gray-200 p-6;
+    @apply bg-white rounded-xl shadow-card border border-gray-200/80 p-4 sm:p-5;
   }
   .input-field {
-    @apply w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors duration-200;
+    @apply w-full px-3 py-2 text-sm rounded-lg border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors duration-150;
   }
   .select-field {
-    @apply w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors duration-200;
+    @apply w-full px-3 py-2 text-sm rounded-lg border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors duration-150;
   }
   .label {
-    @apply block text-sm font-medium text-gray-700 mb-1;
+    @apply block text-xs font-semibold text-gray-600 mb-1;
   }
   .table-header {
-    @apply bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider;
+    @apply bg-gray-50/80 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider;
   }
   .table-cell {
-    @apply px-4 py-3 text-sm text-gray-700;
+    @apply px-3 py-2.5 sm:px-4 sm:py-3 text-sm text-gray-700;
   }
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold;
   }
   .badge-success {
-    @apply bg-emerald-100 text-emerald-800;
+    @apply bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20;
   }
   .badge-warning {
-    @apply bg-amber-100 text-amber-800;
+    @apply bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20;
   }
   .badge-danger {
-    @apply bg-red-100 text-red-800;
+    @apply bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20;
   }
   .badge-info {
-    @apply bg-blue-100 text-blue-800;
+    @apply bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20;
+  }
+  .badge-purple {
+    @apply bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20;
   }
   .badge-gray {
-    @apply bg-gray-100 text-gray-800;
+    @apply bg-gray-100 text-gray-700 ring-1 ring-inset ring-gray-500/15;
   }
 }
 
@@ -71,13 +98,14 @@
     scrollbar-color: #cbd5e1 transparent;
   }
   .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
+    height: 5px;
   }
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background-color: #cbd5e1;
-    border-radius: 3px;
+    border-radius: 9999px;
   }
 }

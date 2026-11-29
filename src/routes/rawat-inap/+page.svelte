@@ -249,18 +249,26 @@
       <h1 class="text-2xl font-bold text-gray-900">Rawat Inap - Manajemen Tempat Tidur</h1>
       <p class="text-sm text-gray-500 mt-1">Pemantauan okupansi kamar dan pasien rawat inap</p>
     </div>
-    <div class="flex items-center gap-3">
-      <button class="btn-secondary btn-sm" onclick={refreshAll}>
-        <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <div class="flex items-center gap-2">
+      <button
+        class="btn-icon-secondary"
+        onclick={refreshAll}
+        title="Refresh Data"
+        aria-label="Refresh Data"
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
         </svg>
-        Refresh
       </button>
-      <a href={withBasePath('/rawat-inap/admit')} class="btn-primary btn-sm inline-flex items-center gap-1.5">
+      <a
+        href={withBasePath('/rawat-inap/admit')}
+        class="btn-icon-primary"
+        title="Admit Pasien dari RJ/IGD"
+        aria-label="Admit Pasien dari RJ/IGD"
+      >
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
         </svg>
-        <span>+ Admit Pasien (dari RJ/IGD)</span>
       </a>
     </div>
   </div>
@@ -452,9 +460,14 @@
                     <td class="table-cell text-right">
                       <a
                         href={withBasePath(`/rawat-inap/${ip.visit_id}`)}
-                        class="btn-primary btn-sm text-xs"
+                        class="btn-icon-sm btn-icon-primary"
+                        title="Detail Rawat Inap"
+                        aria-label="Detail Rawat Inap"
                       >
-                        Detail
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                        </svg>
                       </a>
                     </td>
                   </tr>

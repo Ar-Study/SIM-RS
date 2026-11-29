@@ -246,12 +246,16 @@
       <h1 class="text-2xl font-bold text-gray-900">Farmasi & Apotik</h1>
       <p class="text-sm text-gray-500 mt-1">Manajemen resep, stok obat, dan penjualan bebas</p>
     </div>
-    <div class="flex items-center gap-3">
-      <button class="btn-secondary btn-sm" onclick={refreshAll}>
-        <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <div class="flex items-center gap-2">
+      <button
+        class="btn-icon-secondary"
+        onclick={refreshAll}
+        title="Refresh Data"
+        aria-label="Refresh Data"
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
         </svg>
-        Refresh
       </button>
     </div>
   </div>
@@ -421,12 +425,13 @@
                         {#if rx.status === 'pending'}
                           <a
                             href={withBasePath(`/farmasi/resep/${rx.visit_id || rx.id}`)}
-                            class="btn-success btn-sm text-xs"
+                            class="btn-icon-sm btn-icon-success"
+                            title="Serahkan Obat"
+                            aria-label="Serahkan Obat"
                           >
-                            <svg class="w-3.5 h-3.5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                             </svg>
-                            Serahkan
                           </a>
                         {/if}
                       </td>
@@ -460,17 +465,25 @@
                   <option value={cat}>{cat}</option>
                 {/each}
               </select>
-              <button class="btn-secondary btn-sm" onclick={() => openStockLog(null)}>
-                <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <button
+                class="btn-icon-secondary"
+                onclick={() => openStockLog(null)}
+                title="Log Stok Obat"
+                aria-label="Log Stok Obat"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                 </svg>
-                Log Stok
               </button>
-              <button class="btn-primary btn-sm" onclick={() => showAddDrug = true}>
-                <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <button
+                class="btn-icon-primary"
+                onclick={() => showAddDrug = true}
+                title="Tambah Obat Baru"
+                aria-label="Tambah Obat Baru"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                 </svg>
-                Tambah Obat
               </button>
             </div>
           </div>
@@ -577,11 +590,15 @@
         <div class="space-y-4">
           <div class="flex items-center justify-between">
             <h3 class="text-lg font-semibold text-gray-900">Penjualan Obat Bebas</h3>
-            <a href={withBasePath('/farmasi/penjualan')} class="btn-primary btn-sm">
-              <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <a
+              href={withBasePath('/farmasi/penjualan')}
+              class="btn-icon-primary"
+              title="Penjualan Obat Bebas Baru"
+              aria-label="Penjualan Obat Bebas Baru"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
-              Penjualan Baru
             </a>
           </div>
 

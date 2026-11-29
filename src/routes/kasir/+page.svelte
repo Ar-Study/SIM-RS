@@ -219,12 +219,16 @@
       <h1 class="text-2xl font-bold text-gray-900">Kasir & Billing</h1>
       <p class="text-sm text-gray-500 mt-1">Manajemen tagihan dan pembayaran pasien</p>
     </div>
-    <div class="flex items-center gap-3">
-      <button class="btn-secondary btn-sm" onclick={refreshAll}>
-        <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <div class="flex items-center gap-2">
+      <button
+        class="btn-icon-secondary"
+        onclick={refreshAll}
+        title="Refresh Data"
+        aria-label="Refresh Data"
+      >
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
         </svg>
-        Refresh
       </button>
     </div>
   </div>
@@ -398,11 +402,15 @@
                       <span class="badge {status.class}">{status.label}</span>
                     </td>
                     <td class="table-cell text-right">
-                      <button class="btn-primary btn-sm text-xs" onclick={() => goPayment(visit.visit_id)}>
-                        <svg class="w-3.5 h-3.5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <button
+                        class="btn-icon-sm btn-icon-primary"
+                        onclick={() => goPayment(visit.visit_id)}
+                        title="Proses Pembayaran"
+                        aria-label="Proses Pembayaran"
+                      >
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75" />
                         </svg>
-                        Bayar
                       </button>
                     </td>
                   </tr>

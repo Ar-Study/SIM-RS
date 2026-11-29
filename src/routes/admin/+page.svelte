@@ -941,84 +941,49 @@
           />
         </div>
         {#if activeTab === "kamar"}
-          <div class="flex gap-2">
+          <div class="flex items-center gap-1.5">
             <button
-              class="btn-primary btn-sm"
+              class="btn-icon-secondary"
               onclick={() => openAddModal("room_class")}
+              title="Tambah Kelas Kamar"
+              aria-label="Tambah Kelas Kamar"
             >
-              <svg
-                class="w-4 h-4 inline mr-1"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M12 4.5v15m7.5-7.5h-15"
-                />
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
               </svg>
-              Kelas Kamar
             </button>
             <button
-              class="btn-primary btn-sm"
+              class="btn-icon-secondary"
               onclick={() => openAddModal("room")}
+              title="Tambah Kamar"
+              aria-label="Tambah Kamar"
             >
-              <svg
-                class="w-4 h-4 inline mr-1"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M12 4.5v15m7.5-7.5h-15"
-                />
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
               </svg>
-              Kamar
             </button>
             <button
-              class="btn-primary btn-sm"
+              class="btn-icon-primary"
               onclick={() => openAddModal("bed")}
+              title="Tambah Tempat Tidur (Bed)"
+              aria-label="Tambah Tempat Tidur (Bed)"
             >
-              <svg
-                class="w-4 h-4 inline mr-1"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M12 4.5v15m7.5-7.5h-15"
-                />
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
-              Bed
             </button>
           </div>
         {:else}
           <button
-            class="btn-primary btn-sm"
+            class="btn-icon-primary"
             onclick={() => openAddModal(activeTab)}
+            title="Tambah Data"
+            aria-label="Tambah Data"
           >
-            <svg
-              class="w-4 h-4 inline mr-1"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M12 4.5v15m7.5-7.5h-15"
-              />
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            Tambah
           </button>
         {/if}
       </div>

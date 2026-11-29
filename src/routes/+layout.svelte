@@ -19,7 +19,9 @@
   let sidebarOpen = $state(false);
   let sidebarCollapsed = $state(false);
   let activeDropdown = $state(null);
-  let expandedSections = $state({ frontOffice: true, backOffice: false, admin: false });
+  let quickSearchOpen = $state(false);
+  let quickSearchQuery = $state('');
+  let expandedSections = $state({ frontOffice: true, backOffice: true, admin: true });
 
   const navSections = [
     {
@@ -183,6 +185,20 @@
       .filter(section => section.items.length > 0);
   });
 
+  const allPermittedNavItems = $derived(
+    filteredNavSections.flatMap(s => s.items)
+  );
+  const quickSearchMatches = $derived.by(() => {
+    const q = quickSearchQuery.trim().toLowerCase();
+    if (!q) return allPermittedNavItems.slice(0, 6);
+    return allPermittedNavItems.filter(i => i.label.toLowerCase().includes(q)).slice(0, 6);
+  });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+
   $effect(() => {
     if (!loading && !user && !isPublicPage) {
       goto(withBasePath('/login'), { replaceState: true });
@@ -225,25 +241,38 @@
     {/if}
 
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex flex-col bg-white border-r border-gray-200 transition-all duration-300 ease-in-out
-        {sidebarCollapsed ? 'w-[72px]' : 'w-64'}
+      class="fixed inset-y-0 left-0 z-50 flex flex-col bg-white border-r border-gray-200/80 transition-all duration-200 ease-in-out
+        {sidebarCollapsed ? 'w-[60px]' : 'w-[252px]'}
         {sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}"
     >
-      <div class="flex items-center h-16 px-4 border-b border-gray-200 {sidebarCollapsed ? 'justify-center' : 'gap-3'}">
-        <div class="flex items-center justify-center w-9 h-9 rounded-lg bg-primary-600 text-white flex-shrink-0">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.903 59.903 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342" />
-          </svg>
+      <div class="flex items-center h-[68px] px-4 border-b border-gray-200/80 {sidebarCollapsed ? 'justify-center' : 'justify-between'}">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-primary-600 text-white shadow-card flex-shrink-0">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </div>
+          {#if !sidebarCollapsed}
+            <div class="flex flex-col min-w-0">
+              <span class="text-sm font-bold tracking-tight text-gray-900 truncate">SIMRS</span>
+              <span class="text-[10px] text-gray-400 truncate">Hospital Admin</span>
+            </div>
+          {/if}
         </div>
         {#if !sidebarCollapsed}
-          <div class="flex flex-col min-w-0">
-            <span class="text-sm font-bold text-gray-900 truncate">SIMRS</span>
-            <span class="text-[10px] text-gray-400 truncate">Sistem Informasi Manajemen</span>
-          </div>
+          <button
+            class="lg:hidden p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            onclick={closeSidebar}
+            aria-label="Tutup menu"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
         {/if}
       </div>
 
-      <nav class="flex-1 overflow-y-auto py-3 px-2 scrollbar-thin">
+      <nav class="flex-1 overflow-y-auto py-3 px-2.5 scrollbar-thin">
         {#each filteredNavSections as section}
           {#if section.title}
             {#if !sidebarCollapsed}
@@ -273,9 +302,9 @@
                   <a
                     href={withBasePath(item.href)}
                     onclick={closeSidebar}
-                    class="group flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150
+                    class="group flex items-center gap-3 px-3 py-[7px] rounded-md text-[13px] font-medium transition-colors duration-150
                       {isActive(item.href)
-                        ? 'bg-primary-50 text-primary-700'
+                        ? 'bg-primary-50 text-primary-600'
                         : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}
                       {sidebarCollapsed ? 'justify-center px-2' : ''}"
                     title={sidebarCollapsed ? item.label : ''}
@@ -377,24 +406,26 @@
       </div>
     </aside>
 
-    <div class="flex flex-col flex-1 {sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-64'} transition-all duration-300">
-      <header class="sticky top-0 z-30 flex items-center h-16 px-4 bg-white/80 backdrop-blur-md border-b border-gray-200 gap-4">
+    <div class="flex flex-col flex-1 min-w-0 {sidebarCollapsed ? 'lg:ml-[60px]' : 'lg:ml-[252px]'} transition-all duration-200">
+      <header class="sticky top-0 z-30 flex items-center h-[68px] px-4 lg:px-5 bg-white/95 backdrop-blur border-b border-gray-200/80 gap-3 print:hidden">
         <button
-          class="flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors lg:hidden"
+          class="btn-icon-secondary lg:hidden"
           onclick={() => sidebarOpen = !sidebarOpen}
-          aria-label="Toggle menu"
+          aria-label="Buka menu"
+          title="Menu"
         >
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
           </svg>
         </button>
 
         <button
-          class="hidden lg:flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+          class="hidden lg:inline-flex btn-icon-secondary"
           onclick={() => sidebarCollapsed = !sidebarCollapsed}
-          aria-label="Toggle sidebar"
+          aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
         >
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             {#if sidebarCollapsed}
               <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
             {:else}
@@ -403,19 +434,59 @@
           </svg>
         </button>
 
-        <div class="flex-1">
-          <h1 class="text-lg font-semibold text-gray-900">SIMRS</h1>
+        <!-- DropX Quick Search Bar -->
+        <div class="relative flex-1 max-w-md">
+          <div class="flex h-9 items-center gap-2 rounded-xl border border-gray-200/80 bg-gray-50/80 px-3 text-sm text-gray-500 focus-within:border-primary-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary-500/15 transition-all">
+            <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+            <input
+              type="text"
+              placeholder="Cari menu SIMRS..."
+              class="w-full bg-transparent text-xs sm:text-sm text-gray-800 outline-none placeholder:text-gray-400"
+              bind:value={quickSearchQuery}
+              onfocus={() => quickSearchOpen = true}
+              onblur={() => setTimeout(() => quickSearchOpen = false, 180)}
+            />
+          </div>
+          {#if quickSearchOpen && quickSearchMatches.length > 0}
+            <div class="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-xl border border-gray-200/80 shadow-dropdown py-1.5 z-50">
+              {#each quickSearchMatches as item}
+                <a
+                  href={withBasePath(item.href)}
+                  class="flex items-center justify-between px-3 py-2 text-xs sm:text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                  onclick={() => { quickSearchOpen = false; quickSearchQuery = ''; }}
+                >
+                  <span class="font-medium">{item.label}</span>
+                  <span class="text-[11px] font-mono text-gray-400">{item.href}</span>
+                </a>
+              {/each}
+            </div>
+          {/if}
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 ml-auto">
           <button
-            class="relative flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-            onclick={() => activeDropdown = activeDropdown === 'notifications' ? null : 'notifications'}
+            class="hidden md:inline-flex btn-icon-secondary"
+            onclick={toggleFullscreen}
+            aria-label="Layar penuh"
+            title="Layar penuh"
           >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+            </svg>
+          </button>
+
+          <button
+            class="relative btn-icon-secondary"
+            onclick={() => activeDropdown = activeDropdown === 'notifications' ? null : 'notifications'}
+            aria-label="Notifikasi"
+            title="Notifikasi"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
               <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
             </svg>
-            <span class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full"></span>
+            <span class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
           </button>
 
           <div class="relative">
