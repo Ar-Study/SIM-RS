@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { supabase } from '$lib/supabase.js';
   import { getClinicMap } from '$lib/utils/clinics.js';
-  import { formatDate, formatDateTime, withBasePath } from '$lib/utils/helpers.js';
+  import { formatDate, formatDateTime, formatQueueTicket, withBasePath } from '$lib/utils/helpers.js';
   import { VISIT_TYPES, STATUS_PEMBAYARAN, STATUS_PERIKSA } from '$lib/utils/constants.js';
 
   let loading = $state(true);
@@ -88,6 +88,7 @@
           visit_type,
           clinic_id,
           ticket_no,
+          description,
           status_periksa,
           status_pembayaran,
           status_keluar,
@@ -139,6 +140,8 @@
 
         return {
           ...v,
+          formatted_ticket: formatQueueTicket(v.ticket_no, v.visit_date),
+          is_apm: (v.description || '').toUpperCase().startsWith('APM'),
           patient_name: patient?.full_name || '-',
           patient_no: patient?.no_registration || '-',
           patient_nik: patient?.nik || '-',
@@ -327,7 +330,14 @@
                 <td class="table-cell text-gray-600 hidden md:table-cell">{visit.clinic_name}</td>
                 <td class="table-cell text-gray-600 hidden lg:table-cell">{visit.doctor_name}</td>
                 <td class="table-cell text-gray-500 hidden xl:table-cell text-xs">{formatDateTime(visit.visit_date)}</td>
-                <td class="table-cell font-mono text-xs text-gray-600 hidden sm:table-cell">{visit.ticket_no || '-'}</td>
+                <td class="table-cell font-mono text-xs text-gray-600 hidden sm:table-cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-semibold text-primary-700 bg-primary-50 px-2 py-0.5 rounded">{visit.formatted_ticket}</span>
+                    {#if visit.is_apm}
+                      <span class="badge badge-info text-[10px] px-1.5 py-0">APM</span>
+                    {/if}
+                  </div>
+                </td>
                 <td class="table-cell">
                   <span class="badge {getPaymentBadge(visit.status_pembayaran)}">{getPaymentLabel(visit.status_pembayaran)}</span>
                 </td>

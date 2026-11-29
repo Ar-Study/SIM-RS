@@ -44,6 +44,19 @@ export function generateNoRegistration(seq) {
   return `REG${y}${m}${String(seq).padStart(5, '0')}`;
 }
 
+export function formatQueueTicket(ticketNo, visitDate = null) {
+  if (ticketNo === null || ticketNo === undefined || ticketNo === '') return '-';
+  const raw = String(ticketNo).trim();
+  if (raw.length >= 6) return raw;
+  const d = visitDate ? new Date(visitDate) : new Date();
+  const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
+  const prefix =
+    validDate.getFullYear().toString().slice(-2) +
+    String(validDate.getMonth() + 1).padStart(2, '0') +
+    String(validDate.getDate()).padStart(2, '0');
+  return `${prefix}${raw.padStart(3, '0')}`;
+}
+
 export function generateVisitId() {
   const d = new Date();
   const y = d.getFullYear();

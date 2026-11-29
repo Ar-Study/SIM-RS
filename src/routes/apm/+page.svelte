@@ -1,8 +1,9 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
   import { supabase } from '$lib/supabase.js';
-  import { formatDate, generateVisitId } from '$lib/utils/helpers.js';
+  import { formatDate, generateVisitId, formatQueueTicket } from '$lib/utils/helpers.js';
   import { generateTiket, generateTiketImage } from '$lib/pdf/tiketPDF.js';
+  import { addConsultationBill } from '$lib/billing.js';
 
   let step = $state(1);
   let loading = $state(false);
@@ -15,6 +16,7 @@
   let selectedSlot = $state(null);
   let registering = $state(false);
   let registrationComplete = $state(false);
+  let createdVisitId = $state('');
   let ticketNo = $state('');
   let queuePosition = $state(0);
   let visitDateIso = $state('');
@@ -241,10 +243,18 @@
 
       if (error) throw error;
 
-      const finalSeq = seq || inserted?.ticket_no || 1;
+      // Buat tagihan konsultasi agar otomatis masuk Kasir
+      try {
+        await addConsultationBill(visitId, selectedClinic.clinic_id);
+      } catch (billErr) {
+        console.warn('APM consultation bill warning:', billErr);
+      }
+
+      const finalSeq = inserted?.ticket_no || seq || 1;
+      createdVisitId = inserted?.visit_id || visitId;
       queuePosition = finalSeq;
       visitDateIso = now.toISOString();
-      ticketNo = `${datePrefix}${String(finalSeq).padStart(3, '0')}`;
+      ticketNo = formatQueueTicket(finalSeq, visitDateIso);
       registrationComplete = true;
       step = 6;
       stopKioskTimer();
@@ -663,6 +673,10 @@
                 <span class="text-7xl sm:text-8xl font-black text-primary-600 font-mono tracking-tight">{ticketSuffix}</span>
               </div>
               <div class="mt-6 pt-4 border-t border-gray-200 space-y-2 text-sm">
+                <div class="flex justify-between">
+                  <span class="text-gray-500">ID Kunjungan</span>
+                  <span class="font-mono font-semibold text-primary-700">{createdVisitId || '-'}</span>
+                </div>
                 <div class="flex justify-between">
                   <span class="text-gray-500">Pasien</span>
                   <span class="font-semibold text-gray-900">{patient?.full_name}</span>

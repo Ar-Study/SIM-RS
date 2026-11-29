@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { supabase } from '$lib/supabase.js';
-  import { formatDateTime, withBasePath } from '$lib/utils/helpers.js';
+  import { formatDateTime, formatQueueTicket, withBasePath } from '$lib/utils/helpers.js';
 
   let loading = $state(true);
   let visits = $state([]);
@@ -65,6 +65,7 @@
           visit_date,
           visit_type,
           ticket_no,
+          description,
           status_periksa,
           status_keluar,
           call_times,
@@ -100,6 +101,8 @@
 
         return {
           ...v,
+          ticket_no: formatQueueTicket(v.ticket_no, v.visit_date),
+          is_apm: (v.description || '').toUpperCase().startsWith('APM'),
           patient_name: patient?.full_name || '-',
           patient_no: patient?.no_registration || '-',
           clinic_name: clinic?.name || '-',
@@ -431,9 +434,14 @@
                   <tr class="hover:bg-gray-50 transition-colors">
                     <td class="table-cell text-gray-400 font-mono text-xs">{i + 1}</td>
                     <td class="table-cell">
-                      <span class="font-mono text-sm font-semibold text-primary-700 bg-primary-50 px-2 py-0.5 rounded">
-                        {visit.ticket_no || '-'}
-                      </span>
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-mono text-sm font-semibold text-primary-700 bg-primary-50 px-2 py-0.5 rounded">
+                          {visit.ticket_no || '-'}
+                        </span>
+                        {#if visit.is_apm}
+                          <span class="badge badge-info text-[10px] px-1.5 py-0">APM</span>
+                        {/if}
+                      </div>
                     </td>
                     <td class="table-cell">
                       <div>
