@@ -579,32 +579,14 @@
       if (!table) return;
 
       if (modalEntity === 'profil' && modalMode === 'add') {
-        const { data: { session: adminSession } } = await supabase.auth.getSession();
-        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-          email: formData.email,
-          password: formData.password || 'Password123!',
-          options: { data: { full_name: formData.full_name, role: formData.role } }
+        const { error: rpcError } = await supabase.rpc('admin_create_user', {
+          p_email: formData.email,
+          p_password: formData.password || 'Password123!',
+          p_full_name: formData.full_name,
+          p_role: formData.role,
+          p_phone: formData.phone || null
         });
-        if (signUpError) throw signUpError;
-        if (!signUpData.user) throw new Error('Gagal membuat user');
-
-        if (adminSession) {
-          const { error: restoreError } = await supabase.auth.setSession({
-            access_token: adminSession.access_token,
-            refresh_token: adminSession.refresh_token
-          });
-          if (restoreError) throw restoreError;
-        }
-
-        const { error: profileError } = await supabase.from('profiles').insert({
-          id: signUpData.user.id,
-          full_name: formData.full_name,
-          email: formData.email,
-          phone: formData.phone || null,
-          role: formData.role,
-          is_active: true
-        });
-        if (profileError) throw profileError;
+        if (rpcError) throw rpcError;
       } else if (modalMode === 'add') {
         const payload = { ...formData };
         if (modalEntity === 'karyawan') {
