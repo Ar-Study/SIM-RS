@@ -254,7 +254,7 @@
       createdVisitId = inserted?.visit_id || visitId;
       queuePosition = finalSeq;
       visitDateIso = now.toISOString();
-      ticketNo = formatQueueTicket(finalSeq, visitDateIso);
+      ticketNo = `${datePrefix}${formatQueueTicket(finalSeq)}`;
       registrationComplete = true;
       step = 6;
       stopKioskTimer();
