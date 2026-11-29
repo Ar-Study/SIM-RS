@@ -8,11 +8,13 @@
 
   let okClinicId = $state('POL-OK');
   let visits = $state([]);
+  let selectableVisits = $state([]);
   let requests = $state([]);
   let doctors = $state([]);
 
   let showForm = $state(false);
   let saving = $state(false);
+  let formError = $state('');
 
   let newRequest = $state({
     visit_id: '',
@@ -20,7 +22,7 @@
     procedure_name: '',
     description: '',
     priority: 'normal',
-    requested_date: '',
+    requested_date: new Date().toISOString().split('T')[0],
     surgeon_id: '',
     assistant: '',
     anesthesia_type: 'umum'
@@ -28,21 +30,29 @@
 
   const anesthesiaTypes = ['umum', 'regional', 'spinal', 'epidural', 'lokal', 'sedasi'];
 
+  const scheduledRequests = $derived(
+    requests.filter(r => ['approved', 'scheduled', 'in_progress'].includes(r.status))
+      .sort((a, b) => new Date(a.requested_date || a.created_at) - new Date(b.requested_date || b.created_at))
+  );
+
+  const pendingRequests = $derived(requests.filter(r => r.status === 'pending'));
+
+  const completedRequests = $derived(
+    requests.filter(r => ['completed', 'rejected', 'cancelled'].includes(r.status))
+      .sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at))
+  );
+
   const stats = $derived({
-    total: visits.length,
-    menunggu: visits.filter(v => v.status_keluar === '0' && v.status_periksa === '0').length,
-    diperiksa: visits.filter(v => v.status_keluar === '0' && v.status_periksa === '1').length,
-    selesai: visits.filter(v => v.status_keluar === '1').length,
-    pengajuan: requests.filter(r => r.status === 'pending').length
+    total: requests.length,
+    menunggu: pendingRequests.length,
+    terjadwal: requests.filter(r => r.status === 'approved' || r.status === 'scheduled').length,
+    berlangsung: requests.filter(r => r.status === 'in_progress').length,
+    selesai: requests.filter(r => r.status === 'completed').length
   });
 
   const todayVisits = $derived(
     [...visits].sort((a, b) => new Date(a.visit_date) - new Date(b.visit_date))
   );
-
-  const pendingRequests = $derived(requests.filter(r => r.status === 'pending'));
-
-  const completedRequests = $derived(requests.filter(r => r.status === 'completed').sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)));
 
   function getStatusBadge(status) {
     switch (status) {
@@ -76,19 +86,30 @@
     return { label: 'Menunggu', class: 'badge-warning' };
   }
 
-  function onSelectPatient() {
-    const v = visits.find(x => x.patient_id === newRequest.patient_id);
-    newRequest.visit_id = v?.visit_id || '';
+  function onSelectVisit() {
+    const v = selectableVisits.find(x => x.visit_id === newRequest.visit_id);
+    newRequest.patient_id = v?.patient_id || '';
   }
 
-  function startRequestForVisit(v) {
-    newRequest = { ...newRequest, visit_id: v.visit_id, patient_id: v.patient_id };
+  function openNewRequestForm(visit = null) {
+    formError = '';
+    if (visit) {
+      newRequest = { ...newRequest, visit_id: visit.visit_id, patient_id: visit.patient_id };
+    }
     activeTab = 'pengajuan';
     showForm = true;
   }
 
+  function startRequestForVisit(v) {
+    openNewRequestForm(v);
+  }
+
   async function submitRequest() {
-    if (!newRequest.visit_id || !newRequest.procedure_name || !newRequest.requested_date) return;
+    formError = '';
+    if (!newRequest.visit_id || !newRequest.procedure_name || !newRequest.requested_date) {
+      formError = 'Pasien/Kunjungan, Nama Prosedur, dan Tanggal wajib diisi.';
+      return;
+    }
     saving = true;
     try {
       const { error } = await supabase.from('surgery_requests').insert({
@@ -104,27 +125,32 @@
       });
       if (error) throw error;
       showForm = false;
-      newRequest = { visit_id: '', patient_id: '', procedure_name: '', description: '', priority: 'normal', requested_date: '', surgeon_id: '', assistant: '', anesthesia_type: 'umum' };
+      newRequest = { visit_id: '', patient_id: '', procedure_name: '', description: '', priority: 'normal', requested_date: new Date().toISOString().split('T')[0], surgeon_id: '', assistant: '', anesthesia_type: 'umum' };
       await fetchRequests();
-      await fetchVisits();
     } catch (err) {
       console.error('Submit request error:', err);
+      formError = err?.message || 'Gagal mengajukan operasi';
     } finally {
       saving = false;
     }
   }
 
-  async function approveRequest(requestId) {
+  async function updateRequestStatus(requestId, status) {
     try {
       const { error } = await supabase
         .from('surgery_requests')
-        .update({ status: 'approved' })
+        .update({ status })
         .eq('id', requestId);
       if (error) throw error;
       await fetchRequests();
     } catch (err) {
-      console.error('Approve request error:', err);
+      console.error('Update request status error:', err);
+      alert('Gagal mengubah status operasi: ' + (err?.message || err));
     }
+  }
+
+  async function approveRequest(requestId) {
+    await updateRequestStatus(requestId, 'approved');
   }
 
   async function fetchOkClinic() {
@@ -225,10 +251,41 @@
     }
   }
 
+  async function fetchSelectableVisits() {
+    try {
+      const { data, error } = await supabase
+        .from('patient_visitations')
+        .select(`
+          visit_id,
+          visit_date,
+          visit_type,
+          patient_id,
+          status_keluar,
+          patients:patient_id ( full_name, no_registration )
+        `)
+        .order('visit_date', { ascending: false })
+        .limit(200);
+
+      if (error) throw error;
+      selectableVisits = (data || []).map(v => {
+        const patient = Array.isArray(v.patients) ? v.patients[0] : v.patients;
+        const typeLabel = v.visit_type === 'rawat_inap' ? 'Rawat Inap' : v.visit_type === 'igd' ? 'IGD' : 'Rawat Jalan';
+        return {
+          ...v,
+          patient_name: patient?.full_name || '-',
+          patient_no: patient?.no_registration || '-',
+          type_label: typeLabel
+        };
+      });
+    } catch (err) {
+      console.error('Fetch selectable visits error:', err);
+    }
+  }
+
   async function refreshAll() {
     loading = true;
     await fetchOkClinic();
-    await Promise.all([fetchVisits(), fetchRequests(), fetchDoctors()]);
+    await Promise.all([fetchVisits(), fetchSelectableVisits(), fetchRequests(), fetchDoctors()]);
     loading = false;
   }
 
@@ -254,36 +311,40 @@
         <p class="text-sm text-gray-500 mt-0.5">Manajemen jadwal dan pelaksanaan operasi</p>
       </div>
     </div>
-    <div class="flex items-center gap-3">
-      <button class="btn-secondary btn-sm" onclick={refreshAll}>
-        <svg class="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <div class="flex items-center gap-2">
+      <button class="btn-icon-secondary" onclick={refreshAll} title="Refresh Data" aria-label="Refresh Data">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
         </svg>
-        Refresh
+      </button>
+      <button class="btn-icon-primary" onclick={() => openNewRequestForm()} title="Ajukan Operasi Baru" aria-label="Ajukan Operasi Baru">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
       </button>
     </div>
   </div>
 
   <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
     <div class="card p-4">
-      <p class="text-xs text-gray-500 uppercase tracking-wide font-medium">Total Pasien</p>
+      <p class="text-xs text-gray-500 uppercase tracking-wide font-medium">Total Operasi</p>
       <p class="text-2xl font-bold text-gray-900 mt-1">{stats.total}</p>
     </div>
-    <div class="card p-4 border-blue-200 bg-blue-50">
-      <p class="text-xs text-blue-700 uppercase tracking-wide font-medium">Menunggu</p>
-      <p class="text-2xl font-bold text-blue-700 mt-1">{stats.menunggu}</p>
-    </div>
     <div class="card p-4 border-amber-200 bg-amber-50">
-      <p class="text-xs text-amber-700 uppercase tracking-wide font-medium">Diperiksa</p>
-      <p class="text-2xl font-bold text-amber-700 mt-1">{stats.diperiksa}</p>
+      <p class="text-xs text-amber-700 uppercase tracking-wide font-medium">Menunggu</p>
+      <p class="text-2xl font-bold text-amber-700 mt-1">{stats.menunggu}</p>
+    </div>
+    <div class="card p-4 border-blue-200 bg-blue-50">
+      <p class="text-xs text-blue-700 uppercase tracking-wide font-medium">Terjadwal</p>
+      <p class="text-2xl font-bold text-blue-700 mt-1">{stats.terjadwal}</p>
+    </div>
+    <div class="card p-4 border-indigo-200 bg-indigo-50">
+      <p class="text-xs text-indigo-700 uppercase tracking-wide font-medium">Berlangsung</p>
+      <p class="text-2xl font-bold text-indigo-700 mt-1">{stats.berlangsung}</p>
     </div>
     <div class="card p-4 border-emerald-200 bg-emerald-50">
       <p class="text-xs text-emerald-700 uppercase tracking-wide font-medium">Selesai</p>
       <p class="text-2xl font-bold text-emerald-700 mt-1">{stats.selesai}</p>
-    </div>
-    <div class="card p-4 border-red-200 bg-red-50">
-      <p class="text-xs text-red-700 uppercase tracking-wide font-medium">Pengajuan</p>
-      <p class="text-2xl font-bold text-red-700 mt-1">{stats.pengajuan}</p>
     </div>
   </div>
 
@@ -319,16 +380,64 @@
       <div class="flex items-center justify-center py-16">
         <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
       </div>
-    {:else if todayVisits.length === 0}
+    {:else if scheduledRequests.length === 0 && todayVisits.length === 0}
       <div class="card text-center py-16">
         <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
         </svg>
-        <p class="text-lg font-medium text-gray-500">Tidak ada pasien terdaftar di Poli Operasi hari ini</p>
-        <p class="text-sm text-gray-400 mt-1">Pasien yang didaftarkan lewat registrasi dengan poli Kamar Operasi akan muncul di sini</p>
+        <p class="text-lg font-medium text-gray-600">Belum ada jadwal operasi aktif</p>
+        <p class="text-sm text-gray-400 mt-1">Ajukan operasi dari pasien Rawat Jalan, IGD, atau Rawat Inap lalu setujui pengajuannya</p>
+        <button class="btn-primary btn-sm mt-4" onclick={() => openNewRequestForm()}>
+          + Ajukan Operasi dari Pasien RJ / IGD / Ranap
+        </button>
       </div>
     {:else}
       <div class="space-y-4">
+        {#each scheduledRequests as req}
+          {@const statusBadge = getStatusBadge(req.status)}
+          {@const priorityBadge = getPriorityBadge(req.priority)}
+          <div class="card p-4">
+            <div class="flex flex-col lg:flex-row lg:items-center gap-4">
+              <div class="flex items-center gap-3 lg:w-44 shrink-0">
+                <div class="text-center">
+                  <p class="text-sm font-bold text-indigo-700">{formatDate(req.requested_date || req.created_at)}</p>
+                  <span class="badge {priorityBadge.class} mt-1">{priorityBadge.label}</span>
+                </div>
+                <div class="w-px h-12 bg-gray-200 hidden lg:block"></div>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2 mb-1.5">
+                  <div>
+                    <h3 class="font-semibold text-gray-900">{req.patient_name} <span class="font-mono text-xs text-primary-700 ml-1">({req.visit_id})</span></h3>
+                    <p class="text-sm font-medium text-indigo-700">{req.procedure_name}</p>
+                  </div>
+                  <span class="badge {statusBadge.class} shrink-0">{statusBadge.label}</span>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                  <span>Dokter Bedah: <strong class="text-gray-700">{req.surgeon_name || '-'}</strong></span>
+                  <span>Anestesi: <strong class="text-gray-700 capitalize">{req.anesthesia_type || '-'}</strong></span>
+                </div>
+                {#if req.description}
+                  <p class="text-xs text-gray-500 mt-1.5 italic">{req.description}</p>
+                {/if}
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                {#if req.status === 'approved' || req.status === 'scheduled'}
+                  <button class="btn-primary btn-sm text-xs" onclick={() => updateRequestStatus(req.id, 'in_progress')}>
+                    Mulai Operasi
+                  </button>
+                {:else if req.status === 'in_progress'}
+                  <button class="btn-success btn-sm text-xs" onclick={() => updateRequestStatus(req.id, 'completed')}>
+                    Selesai Operasi
+                  </button>
+                {/if}
+              </div>
+            </div>
+          </div>
+        {/each}
+
         {#each todayVisits as visit}
           {@const visitStatus = getVisitStatus(visit)}
           <div class="card p-4">
@@ -396,17 +505,20 @@
     {#if showForm}
       <div class="card border-indigo-200">
         <h3 class="font-semibold text-gray-900 mb-4">Form Pengajuan Operasi</h3>
+        {#if formError}
+          <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">{formError}</div>
+        {/if}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label class="label">Pasien *</label>
-            <select class="select-field" bind:value={newRequest.patient_id} onchange={onSelectPatient}>
-              <option value="">Pilih Pasien</option>
-              {#each visits as v}
-                <option value={v.patient_id}>{v.patient_name} ({v.patient_no})</option>
+            <label class="label">Pasien / ID Kunjungan (RJ / IGD / Ranap) *</label>
+            <select class="select-field" bind:value={newRequest.visit_id} onchange={onSelectVisit}>
+              <option value="">-- Pilih Kunjungan Pasien --</option>
+              {#each selectableVisits as v}
+                <option value={v.visit_id}>{v.visit_id} — {v.patient_name} [{v.type_label}]</option>
               {/each}
             </select>
-            {#if newRequest.patient_id && !newRequest.visit_id}
-              <p class="text-xs text-red-500 mt-1">Pasien tidak ditemukan dalam daftar registrasi hari ini</p>
+            {#if selectableVisits.length === 0}
+              <p class="text-xs text-amber-600 mt-1">Belum ada data kunjungan pasien. Daftarkan pasien di menu Registrasi terlebih dahulu.</p>
             {/if}
           </div>
           <div>

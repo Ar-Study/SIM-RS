@@ -246,37 +246,11 @@
       if (updateError) throw updateError;
 
       // Add billing for lab order completion
-      await addLabBill(selectedOrder.visit_id, selectedOrder.test_name, selectedOrder.id);
-
-      for (const item of resultItems) {
-        const isAbnormal = checkAbnormal(item);
-        if (item.id) {
-          await supabase
-            .from('lab_analysis')
-            .update({
-              result: item.result,
-              flag: isAbnormal ? 'abnormal' : null
-            })
-            .eq('id', item.id);
-        } else {
-          await supabase
-            .from('lab_analysis')
-            .insert({
-              lab_order_id: selectedOrder.id,
-              analysis_name: item.name,
-              category: item.category,
-              normal_value: item.normal_value,
-              result: item.result,
-              unit: item.unit,
-              method: item.method,
-              flag: isAbnormal ? 'abnormal' : null
-            });
-        }
-      }
+      await addLabBill(selectedOrder.visit_id, selectedOrder.test_name || 'Pemeriksaan Lab', selectedOrder.id);
 
       selectedOrder = null;
       resultItems = [];
-      activeTab = 'order_masuk';
+      activeTab = 'riwayat';
       await Promise.all([fetchOrders(), fetchCompletedOrders()]);
     } catch (err) {
       console.error('Save results error:', err);

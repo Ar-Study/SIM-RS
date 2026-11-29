@@ -19,6 +19,8 @@
   let allTindakan = $state([]);
   let allCppt = $state([]);
   let resumeData = $state(null);
+  let detailLab = $state(null);
+  let detailRad = $state(null);
 
   let printDropdownOpen = $state(false);
 
@@ -159,9 +161,9 @@
 
       const { data, error } = await supabase
         .from('lab_orders')
-        .select('*')
+        .select('*, lab_analysis (*)')
         .in('visit_id', visitIds)
-        .order('created_at', { ascending: false });
+        .order('order_date', { ascending: false });
 
       if (error) throw error;
 
@@ -170,7 +172,9 @@
 
       allLabResults = (data || []).map(l => ({
         ...l,
-        visit_date: visitDateMap[l.visit_id] || null
+        analysis_items: Array.isArray(l.lab_analysis) ? l.lab_analysis : [],
+        display_name: l.test_name || (Array.isArray(l.lab_analysis) && l.lab_analysis.length > 0 ? l.lab_analysis.map(a => a.analysis_name).join(', ') : (l.notes || `LAB-${l.id}`)),
+        visit_date: visitDateMap[l.visit_id] || l.order_date || null
       }));
     } catch (err) {
       console.error('Fetch lab results error:', err);
@@ -726,6 +730,7 @@
                       <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">Kategori</th>
                       <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
                       <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">Hasil</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-gray-100">
@@ -733,16 +738,29 @@
                       <tr class="hover:bg-gray-50 transition-colors">
                         <td class="table-cell text-gray-400 font-mono text-xs">{i + 1}</td>
                         <td class="table-cell text-gray-500 text-xs">{formatDate(lab.visit_date)}</td>
-                        <td class="table-cell font-medium text-gray-900">{lab.test_name}</td>
+                        <td class="table-cell font-medium text-gray-900">{lab.display_name || lab.test_name || '-'}</td>
                         <td class="table-cell text-gray-600 hidden md:table-cell">
-                          <span class="badge badge-gray">{lab.category || '-'}</span>
+                          <span class="badge badge-gray">{lab.category || lab.analysis_items?.[0]?.category || '-'}</span>
                         </td>
                         <td class="table-cell">
                           <span class="badge {lab.status === 'completed' ? 'badge-success' : lab.status === 'ordered' ? 'badge-warning' : 'badge-info'}">
                             {lab.status === 'completed' ? 'Selesai' : lab.status === 'ordered' ? 'Dipesan' : 'Proses'}
                           </span>
                         </td>
-                        <td class="table-cell text-gray-600 hidden lg:table-cell text-xs max-w-[300px]">{lab.results || '-'}</td>
+                        <td class="table-cell text-gray-600 hidden lg:table-cell text-xs max-w-[260px] truncate">{lab.results || (lab.analysis_items?.length ? `${lab.analysis_items.length} parameter` : '-')}</td>
+                        <td class="table-cell text-right">
+                          <button
+                            class="btn-icon-sm btn-icon-primary"
+                            onclick={() => detailLab = lab}
+                            title="Lihat Detail Lab"
+                            aria-label="Lihat Detail Lab"
+                          >
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                          </button>
+                        </td>
                       </tr>
                     {/each}
                   </tbody>
@@ -776,6 +794,7 @@
                       <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">Deskripsi</th>
                       <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
                       <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">Hasil</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-gray-100">
@@ -783,14 +802,27 @@
                       <tr class="hover:bg-gray-50 transition-colors">
                         <td class="table-cell text-gray-400 font-mono text-xs">{i + 1}</td>
                         <td class="table-cell text-gray-500 text-xs">{formatDate(radio.visit_date)}</td>
-                        <td class="table-cell font-medium text-gray-900">{radio.exam_type}</td>
-                        <td class="table-cell text-gray-600 hidden md:table-cell">{radio.description || '-'}</td>
+                        <td class="table-cell font-medium text-gray-900">{radio.exam_type || radio.examination_type || '-'}</td>
+                        <td class="table-cell text-gray-600 hidden md:table-cell">{radio.description || radio.body_part || '-'}</td>
                         <td class="table-cell">
                           <span class="badge {radio.status === 'completed' ? 'badge-success' : radio.status === 'ordered' ? 'badge-warning' : 'badge-info'}">
                             {radio.status === 'completed' ? 'Selesai' : radio.status === 'ordered' ? 'Dipesan' : 'Proses'}
                           </span>
                         </td>
-                        <td class="table-cell text-gray-600 hidden lg:table-cell text-xs max-w-[300px]">{radio.results || '-'}</td>
+                        <td class="table-cell text-gray-600 hidden lg:table-cell text-xs max-w-[260px] truncate">{radio.results || radio.result || '-'}</td>
+                        <td class="table-cell text-right">
+                          <button
+                            class="btn-icon-sm btn-icon-primary"
+                            onclick={() => detailRad = radio}
+                            title="Lihat Detail Radiologi"
+                            aria-label="Lihat Detail Radiologi"
+                          >
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                          </button>
+                        </td>
                       </tr>
                     {/each}
                   </tbody>
@@ -1061,6 +1093,121 @@
             </div>
           </div>
         {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if detailLab}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-indigo-50/60">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">Detail Hasil Laboratorium</h3>
+          <p class="text-xs text-gray-500 font-mono">{detailLab.visit_id || '-'} • {formatDateTime(detailLab.completed_at || detailLab.order_date)}</p>
+        </div>
+        <button class="btn-icon-sm btn-icon-secondary" onclick={() => detailLab = null} title="Tutup" aria-label="Tutup">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <span class="font-semibold text-gray-900">{detailLab.display_name || detailLab.test_name || '-'}</span>
+          <span class="badge {detailLab.status === 'completed' ? 'badge-success' : detailLab.status === 'ordered' ? 'badge-warning' : 'badge-info'}">
+            {detailLab.status === 'completed' ? 'Selesai' : detailLab.status === 'ordered' ? 'Dipesan' : 'Proses'}
+          </span>
+        </div>
+        {#if detailLab.analysis_items && detailLab.analysis_items.length > 0}
+          <div class="overflow-x-auto border border-gray-200 rounded-xl">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="table-header">
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Parameter</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Hasil</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Nilai Normal</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Satuan</th>
+                  <th class="px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                {#each detailLab.analysis_items as item}
+                  {@const isAbn = item.flag === 'H' || item.flag === 'high' || item.flag === 'abnormal'}
+                  <tr>
+                    <td class="px-4 py-2.5 font-medium text-gray-900">{item.analysis_name || '-'}</td>
+                    <td class="px-4 py-2.5 font-semibold {isAbn ? 'text-red-600' : 'text-gray-900'}">{item.result || '-'}</td>
+                    <td class="px-4 py-2.5 text-gray-600">{item.normal_value || '-'}</td>
+                    <td class="px-4 py-2.5 text-gray-500">{item.unit || '-'}</td>
+                    <td class="px-4 py-2.5">
+                      <span class="badge {isAbn ? 'badge-danger' : 'badge-success'}">{isAbn ? 'Abnormal' : 'Normal'}</span>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+        {#if detailLab.results}
+          <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+            <p class="text-xs font-semibold text-emerald-700 uppercase mb-1">Ringkasan Hasil</p>
+            <p class="text-sm text-gray-800 whitespace-pre-line">{detailLab.results}</p>
+          </div>
+        {/if}
+        {#if detailLab.notes}
+          <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
+            <p class="text-xs font-semibold text-gray-500 uppercase mb-1">Catatan</p>
+            <p class="text-sm text-gray-700 whitespace-pre-line">{detailLab.notes}</p>
+          </div>
+        {/if}
+      </div>
+      <div class="flex justify-end px-6 py-4 border-t border-gray-200 bg-gray-50">
+        <button class="btn-primary btn-sm" onclick={() => detailLab = null}>Tutup</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if detailRad}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-purple-50/60">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">Detail Hasil Radiologi</h3>
+          <p class="text-xs text-gray-500 font-mono">{detailRad.visit_id || '-'} • {formatDateTime(detailRad.completed_at || detailRad.created_at)}</p>
+        </div>
+        <button class="btn-icon-sm btn-icon-secondary" onclick={() => detailRad = null} title="Tutup" aria-label="Tutup">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+          <div class="p-3 rounded-xl border border-gray-200 bg-gray-50">
+            <p class="text-xs text-gray-500">Jenis Pemeriksaan</p>
+            <p class="font-semibold text-gray-900 mt-0.5">{detailRad.exam_type || detailRad.examination_type || '-'}</p>
+          </div>
+          <div class="p-3 rounded-xl border border-gray-200 bg-gray-50">
+            <p class="text-xs text-gray-500">Bagian Tubuh</p>
+            <p class="font-semibold text-gray-900 mt-0.5">{detailRad.body_part || '-'}</p>
+          </div>
+          <div class="p-3 rounded-xl border border-gray-200 bg-gray-50">
+            <p class="text-xs text-gray-500">Deskripsi / Klinis</p>
+            <p class="font-medium text-gray-700 mt-0.5">{detailRad.clinical_info || detailRad.description || '-'}</p>
+          </div>
+        </div>
+        <div class="bg-purple-50/50 border border-purple-200 rounded-xl p-4">
+          <p class="text-xs font-semibold text-purple-700 uppercase mb-1">Hasil Pemeriksaan</p>
+          <p class="text-sm text-gray-800 whitespace-pre-line">{detailRad.results || detailRad.result || '-'}</p>
+        </div>
+        <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-4">
+          <p class="text-xs font-semibold text-emerald-700 uppercase mb-1">Impression / Kesimpulan</p>
+          <p class="text-sm text-gray-800 whitespace-pre-line">{detailRad.impression || '-'}</p>
+        </div>
+      </div>
+      <div class="flex justify-end px-6 py-4 border-t border-gray-200 bg-gray-50">
+        <button class="btn-primary btn-sm" onclick={() => detailRad = null}>Tutup</button>
       </div>
     </div>
   </div>
