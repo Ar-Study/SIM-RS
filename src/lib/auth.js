@@ -29,15 +29,9 @@ export async function getCurrentUser() {
       console.warn('Profile fetch failed (table may not exist):', e.message);
     }
 
-    // If no profile exists, create a basic one from auth user
-    if (!profile) {
-      profile = {
-        id: user.id,
-        full_name: user.email?.split('@')[0] || 'User',
-        role: 'admin',
-        employee_id: null,
-        is_active: true
-      };
+    // Fail-closed: never elevate missing/failed profile to admin
+    if (!profile || profile.is_active === false) {
+      return null;
     }
 
     return { ...user, profile };
@@ -72,4 +66,29 @@ export function hasPermission(profile, permission) {
     igd: ['assessment_igd', 'triages', 'cppt']
   };
   return perms[profile.role]?.includes(permission) ?? false;
+}
+
+/**
+ * Start an idle session timeout listener (default 30 minutes) for shared hospital workstations.
+ * Returns a cleanup function.
+ */
+export function startIdleSessionTimer(onTimeout, timeoutMs = 30 * 60 * 1000) {
+  if (typeof window === 'undefined') return () => {};
+  let timerId = null;
+
+  const reset = () => {
+    if (timerId) clearTimeout(timerId);
+    timerId = setTimeout(() => {
+      onTimeout?.();
+    }, timeoutMs);
+  };
+
+  const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'];
+  events.forEach((evt) => window.addEventListener(evt, reset, { passive: true }));
+  reset();
+
+  return () => {
+    if (timerId) clearTimeout(timerId);
+    events.forEach((evt) => window.removeEventListener(evt, reset));
+  };
 }

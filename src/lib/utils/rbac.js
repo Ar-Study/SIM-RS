@@ -14,7 +14,7 @@ export const ROLE_ALLOWED_PREFIXES = {
 };
 
 export function canAccessPath(role, pathname) {
-  if (!pathname || pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/apm')) {
+  if (!pathname || pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/apm') || pathname.startsWith('/antrian-tv')) {
     return true;
   }
   if (!role) return false;

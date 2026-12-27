@@ -195,7 +195,7 @@
   }
 
   function printReceipt(invoiceId) {
-    window.open(`/kasir/kuitansi/${invoiceId}`, '_blank');
+    window.open(withBasePath(`/kasir/kuitansi/${invoiceId}`), '_blank');
   }
 
   async function refreshAll() {
